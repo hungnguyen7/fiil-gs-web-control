@@ -97,7 +97,7 @@ export class MateParser {
     let at = 0;
     while (buf.length - at >= 5) {
       const [first, cid, type, zero, n] = buf.slice(at, at + 5);
-      // Voice assistant frame: 55 AA 00 [len, 2 bytes, low first] [data] A5 5A. Skipped whole.
+      // Voice assistant frame: 55 AA [00 or 01] [len, 2 bytes, low first] [data] A5 5A. Skipped whole.
       if (first === 0x55 && cid === 0xaa) {
         const size = 7 + zero + (n << 8);
         if (buf.length - at < size) break;
@@ -142,6 +142,12 @@ export function decodeMate({ cid, type, cmd, data }) {
     default:
       return null;
   }
+}
+
+/** Browsers name standard UUIDs differently: Bluefy gives FF18, Chrome gives the full lowercase form. */
+export function fullUuid(uuid) {
+  const id = String(uuid).toLowerCase();
+  return /^[0-9a-f]{4}$/.test(id) ? `0000${id}-0000-1000-8000-00805f9b34fb` : id;
 }
 
 export function hex(bytes) {

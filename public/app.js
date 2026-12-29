@@ -1,18 +1,16 @@
 import {
-  MATE_READS, MateParser, PRODUCT_ID, Parser, READS, decode, decodeMate, hex, mateRequest, readRequest,
-} from './protocol.js';
+  MATE_READS, MateParser, PRODUCT_ID, Parser, READS, decode, decodeMate, fullUuid, hex, mateRequest, readRequest,
+} from './protocol.js?v=3';
 
 const SPP_COMMANDS = 'd52b47bc-2dea-42c4-b26d-20252fceeeb3';
 
 const GAIA = { Parser, decode, names: Object.keys(READS), request: readRequest, required: 'product' };
 const MATE = { Parser: MateParser, decode: decodeMate, names: Object.keys(MATE_READS), request: mateRequest, required: 'unlock' };
 
-const short = (id) => `0000${id}-0000-1000-8000-00805f9b34fb`;
-
 // Services where a FIIL command channel may be. Those without a `format` are listed in the log,
 // but nothing is sent to them. `tx` and `rx` are set where the right characteristics are known.
 const SERVICES = [
-  { name: 'FIIL Mate (GS Links)', uuid: short('fdb3'), format: MATE, tx: short('ff17'), rx: short('ff18') },
+  { name: 'FIIL Mate (GS Links)', uuid: fullUuid('fdb3'), format: MATE, tx: fullUuid('ff17'), rx: fullUuid('ff18') },
   { name: 'FIIL F042 (cùng nhóm chip)', uuid: '13fa60a2-429a-4a90-a3e8-d4c2b9a17655', format: GAIA },
   { name: 'FIIL GS commands', uuid: SPP_COMMANDS, format: GAIA },
   { name: 'FIIL GS EQ', uuid: '3e48516c-47c0-4fe5-aa96-e039b51039d9' },
@@ -34,6 +32,9 @@ function status(text) {
   $('status').textContent = text;
   log(`== ${text}`);
 }
+
+// Bluefy may throw something other than an Error.
+const describe = (e) => (e?.name ? `${e.name}: ${e.message}` : String(e?.message ?? e));
 
 const percent = (v) => (v == null ? '–' : `${v}%`);
 
@@ -94,7 +95,7 @@ async function probeBle() {
       try {
         chars = await (await server.getPrimaryService(known.uuid)).getCharacteristics();
       } catch (e) {
-        log(`Không có: ${known.name} (${e.name})`);
+        log(`Không có: ${known.name} (${e?.name ?? describe(e)})`);
         continue;
       }
       found++;
@@ -115,9 +116,12 @@ async function probeBle() {
 }
 
 async function queryBle({ format, tx: txId, rx: rxId }, chars) {
-  const tx = chars.find((c) => (txId ? c.uuid === txId : c.properties.write || c.properties.writeWithoutResponse));
-  const rx = chars.find((c) => (rxId ? c.uuid === rxId : c.properties.notify || c.properties.indicate));
-  if (!tx || !rx) return false;
+  const tx = chars.find((c) => (txId ? fullUuid(c.uuid) === txId : c.properties.write || c.properties.writeWithoutResponse));
+  const rx = chars.find((c) => (rxId ? fullUuid(c.uuid) === rxId : c.properties.notify || c.properties.indicate));
+  if (!tx || !rx) {
+    log('   Không thấy đủ characteristic ghi và nhận.');
+    return false;
+  }
   const { onBytes, got } = receiver(format);
   const listener = (e) => {
     const v = e.target.value;
@@ -128,12 +132,14 @@ async function queryBle({ format, tx: txId, rx: rxId }, chars) {
     await rx.startNotifications();
     await readAll(
       format,
-      (packet) =>
-        tx.properties.writeWithoutResponse ? tx.writeValueWithoutResponse(packet) : tx.writeValueWithResponse(packet),
+      (packet) => {
+        const method = tx.properties.writeWithoutResponse ? 'writeValueWithoutResponse' : 'writeValueWithResponse';
+        return tx[method] ? tx[method](packet) : tx.writeValue(packet);
+      },
       got,
     );
   } catch (e) {
-    log(`   Lỗi: ${e.name}: ${e.message}`);
+    log(`   Lỗi: ${describe(e)}`);
   } finally {
     rx.removeEventListener('characteristicvaluechanged', listener);
   }
@@ -184,7 +190,7 @@ function button(id, supported, probe) {
     try {
       await probe();
     } catch (e) {
-      status(e.name === 'NotFoundError' ? 'Chưa chọn thiết bị.' : `Lỗi: ${e.name}: ${e.message}`);
+      status(e?.name === 'NotFoundError' ? 'Chưa chọn thiết bị.' : `Lỗi: ${describe(e)}`);
     } finally {
       buttons.forEach((b) => (b.disabled = false));
     }
@@ -196,6 +202,7 @@ const hasSerial = 'serial' in navigator;
 button('ble', hasBle, probeBle);
 button('serial', hasSerial, probeSerial);
 $('unsupported').hidden = hasBle || hasSerial;
+log('Bản trang: 3');
 log(navigator.userAgent);
 
 $('copy').addEventListener('click', async () => {

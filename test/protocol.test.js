@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MateParser, Parser, decode, decodeMate, hex, mateRequest, readRequest } from '../protocol.js';
+import { MateParser, Parser, decode, decodeMate, fullUuid, hex, mateRequest, readRequest } from '../public/protocol.js';
 
 // Frames recorded from real earbuds, taken from ProtoTest in fiil-gs-control.
 const bytes = (s) => s.split(' ').map((x) => parseInt(x, 16));
@@ -80,4 +80,17 @@ test('reads a FIIL GS Links session, skipping voice assistant frames', () => {
   const p = new MateParser();
   assert.deepEqual(all.flatMap((b) => p.feed([b])).map(decodeMate), expected);
   assert.deepEqual(new MateParser().feed(all).map(decodeMate), expected);
+});
+
+test('reads the battery over BLE, after a voice assistant frame', () => {
+  // Recorded from the same earbuds with nRF Connect on an iPhone.
+  const voice = bytes('55 AA 01 15 00 02 01 00 4F F0 00 F3 01 0C 3C 00 00 00 00 10 AC 07 00 00 FA 9B A5 5A');
+  const replies = new MateParser().feed([...voice, ...bytes('01 27 02 00 05 01 03 64 64 28')]);
+  assert.deepEqual(replies.map(decodeMate), [{ name: 'battery', value: { left: 100, right: 100, box: 40 } }]);
+});
+
+test('matches short UUIDs from Bluefy with full ones', () => {
+  const full = '0000ff18-0000-1000-8000-00805f9b34fb';
+  assert.equal(fullUuid('FF18'), full);
+  assert.equal(fullUuid(full.toUpperCase()), full);
 });
