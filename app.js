@@ -1,18 +1,25 @@
-import { PRODUCT_ID, Parser, READS, decode, hex, readRequest } from './protocol.js';
+import {
+  MATE_READS, MateParser, PRODUCT_ID, Parser, READS, decode, decodeMate, hex, mateRequest, readRequest,
+} from './protocol.js';
 
 const SPP_COMMANDS = 'd52b47bc-2dea-42c4-b26d-20252fceeeb3';
 
-// Services where a FIIL command channel may be. `query` is false where the frame format is a different one:
-// those are listed in the log, but nothing is sent to them.
+const GAIA = { Parser, decode, names: Object.keys(READS), request: readRequest, required: 'product' };
+const MATE = { Parser: MateParser, decode: decodeMate, names: Object.keys(MATE_READS), request: mateRequest, required: 'unlock' };
+
+const short = (id) => `0000${id}-0000-1000-8000-00805f9b34fb`;
+
+// Services where a FIIL command channel may be. Those without a `format` are listed in the log,
+// but nothing is sent to them. `tx` and `rx` are set where the right characteristics are known.
 const SERVICES = [
-  { name: 'FIIL F042 (cùng nhóm chip)', uuid: '13fa60a2-429a-4a90-a3e8-d4c2b9a17655', query: true },
-  { name: 'FIIL GS commands', uuid: SPP_COMMANDS, query: true },
-  { name: 'FIIL GS EQ', uuid: '3e48516c-47c0-4fe5-aa96-e039b51039d9', query: false },
-  { name: 'Airoha RACE', uuid: '5052494d-2dab-0341-6972-6f6861424c45', query: false },
-  { name: 'FIIL Mate', uuid: '0000fdb3-0000-1000-8000-00805f9b34fb', query: false },
-  { name: 'Transparent UART', uuid: '49535343-fe7d-4ae5-8fa9-9fafd205e455', query: false },
-  { name: 'Battery', uuid: '0000180f-0000-1000-8000-00805f9b34fb', query: false },
-  { name: 'Device information', uuid: '0000180a-0000-1000-8000-00805f9b34fb', query: false },
+  { name: 'FIIL Mate (GS Links)', uuid: short('fdb3'), format: MATE, tx: short('ff17'), rx: short('ff18') },
+  { name: 'FIIL F042 (cùng nhóm chip)', uuid: '13fa60a2-429a-4a90-a3e8-d4c2b9a17655', format: GAIA },
+  { name: 'FIIL GS commands', uuid: SPP_COMMANDS, format: GAIA },
+  { name: 'FIIL GS EQ', uuid: '3e48516c-47c0-4fe5-aa96-e039b51039d9' },
+  { name: 'Airoha RACE', uuid: '5052494d-2dab-0341-6972-6f6861424c45' },
+  { name: 'Transparent UART', uuid: '49535343-fe7d-4ae5-8fa9-9fafd205e455' },
+  { name: 'Battery', uuid: '0000180f-0000-1000-8000-00805f9b34fb' },
+  { name: 'Device information', uuid: '0000180a-0000-1000-8000-00805f9b34fb' },
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -34,8 +41,9 @@ function show({ name, value }) {
   if (name === 'battery') {
     for (const k of ['left', 'right', 'box']) $(k).textContent = percent(value[k]);
   } else if (name === 'product') {
-    $('product').textContent = value === PRODUCT_ID ? 'FIIL GS' : `Khác (mã ${value})`;
-  } else {
+    if (typeof value === 'string') $('product').textContent = value;
+    else $('product').textContent = value === PRODUCT_ID ? 'FIIL GS' : `Khác (mã ${value})`;
+  } else if (name !== 'unlock') {
     $(name).textContent = value;
   }
 }
@@ -45,13 +53,13 @@ function clearValues() {
 }
 
 /** Returns a function that takes incoming bytes, and the set of values received so far. */
-function receiver() {
-  const parser = new Parser();
+function receiver(format) {
+  const parser = new format.Parser();
   const got = new Set();
   const onBytes = (bytes) => {
     log(`<- ${hex(bytes)}`);
     for (const reply of parser.feed(bytes)) {
-      const known = decode(reply);
+      const known = format.decode(reply);
       if (!known) continue;
       got.add(known.name);
       show(known);
@@ -60,14 +68,14 @@ function receiver() {
   return { onBytes, got };
 }
 
-async function readAll(send, got) {
-  for (const name of Object.keys(READS)) {
-    const packet = readRequest(name);
+async function readAll(format, send, got) {
+  for (const [i, name] of format.names.entries()) {
+    const packet = format.request(name, i);
     log(`-> ${name}: ${hex(packet)}`);
     await send(packet);
-    for (let i = 0; i < 20 && !got.has(name); i++) await sleep(100);
+    for (let t = 0; t < 20 && !got.has(name); t++) await sleep(100);
     if (!got.has(name)) log(`   ${name}: không có trả lời hợp lệ`);
-    if (name === 'product' && !got.has(name)) return;
+    if (name === format.required && !got.has(name)) return;
   }
 }
 
@@ -96,7 +104,7 @@ async function probeBle() {
         const flags = ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter((k) => p[k]);
         log(`   ${c.uuid} [${flags.join(', ')}]`);
       }
-      if (known.query && !answered) answered = await queryBle(chars);
+      if (known.format && !answered) answered = await queryBle(known, chars);
     }
     if (answered) status('Thành công: tai nghe trả lời lệnh qua Bluetooth LE.');
     else if (found) status('Có kênh BLE nhưng chưa đọc được dữ liệu. Hãy gửi nhật ký.');
@@ -106,11 +114,11 @@ async function probeBle() {
   }
 }
 
-async function queryBle(chars) {
-  const tx = chars.find((c) => c.properties.write || c.properties.writeWithoutResponse);
-  const rx = chars.find((c) => c.properties.notify || c.properties.indicate);
+async function queryBle({ format, tx: txId, rx: rxId }, chars) {
+  const tx = chars.find((c) => (txId ? c.uuid === txId : c.properties.write || c.properties.writeWithoutResponse));
+  const rx = chars.find((c) => (rxId ? c.uuid === rxId : c.properties.notify || c.properties.indicate));
   if (!tx || !rx) return false;
-  const { onBytes, got } = receiver();
+  const { onBytes, got } = receiver(format);
   const listener = (e) => {
     const v = e.target.value;
     onBytes(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
@@ -119,7 +127,9 @@ async function queryBle(chars) {
   try {
     await rx.startNotifications();
     await readAll(
-      (packet) => (tx.properties.write ? tx.writeValueWithResponse(packet) : tx.writeValueWithoutResponse(packet)),
+      format,
+      (packet) =>
+        tx.properties.writeWithoutResponse ? tx.writeValueWithoutResponse(packet) : tx.writeValueWithResponse(packet),
       got,
     );
   } catch (e) {
@@ -127,7 +137,7 @@ async function queryBle(chars) {
   } finally {
     rx.removeEventListener('characteristicvaluechanged', listener);
   }
-  return got.size > 0;
+  return [...got].some((name) => name !== 'unlock');
 }
 
 async function probeSerial() {
@@ -139,17 +149,23 @@ async function probeSerial() {
   await port.open({ baudRate: 115200 });
   const reader = port.readable.getReader();
   const writer = port.writable.getWriter();
-  const { onBytes, got } = receiver();
+  // Mate first: the FIIL GS Links drops the connection when it gets a frame of the older format.
+  let current = receiver(MATE);
   const reading = (async () => {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) return;
-      onBytes(value);
+      current.onBytes(value);
     }
   })().catch((e) => log(`Kênh đọc dừng: ${e.message}`));
   try {
-    await readAll((packet) => writer.write(packet), got);
-    status(got.size ? 'Thành công: tai nghe trả lời qua Bluetooth thường.' : 'Đã kết nối nhưng tai nghe không trả lời.');
+    const send = (packet) => writer.write(packet);
+    await readAll(MATE, send, current.got);
+    if (!current.got.size) {
+      current = receiver(GAIA);
+      await readAll(GAIA, send, current.got);
+    }
+    status(current.got.size ? 'Thành công: tai nghe trả lời qua Bluetooth thường.' : 'Đã kết nối nhưng tai nghe không trả lời.');
   } finally {
     await reader.cancel().catch(() => {});
     await reading;
