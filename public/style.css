@@ -32,7 +32,7 @@ footer { margin-top: 1.5rem; text-align: center; }
 
 button, select { font: inherit; color: inherit; border: 0; border-radius: .625rem; background: var(--field); min-height: 2.75rem; touch-action: manipulation; }
 button { padding: .5rem 1rem; font-weight: 500; cursor: pointer; }
-button.primary, #curves button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+button.primary, .options button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 button.quiet { background: none; color: var(--accent); padding-inline: .5rem; margin-right: -.5rem; white-space: nowrap; }
 button.wide { width: 100%; background: var(--card); color: var(--accent); }
 button:disabled, select:disabled, input:disabled { opacity: .55; cursor: default; }
@@ -66,8 +66,13 @@ button:active:not(:disabled) { opacity: .75; }
 .low strong { color: var(--error); }
 .low .bar i { background: var(--error); }
 
-#curves { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
-#curves button { padding-inline: .25rem; }
+.options { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.options button { padding-inline: .25rem; }
+#fiil-eq, #own-eq { display: grid; gap: .75rem; }
+#fiil-eq h3 { margin-top: .25rem; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .1875rem; padding: .1875rem; border-radius: .75rem; background: var(--field); }
+.tabs button { background: none; color: var(--muted); min-height: 2.5rem; padding-inline: .25rem; }
+.tabs button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px #0003; }
 #graph { width: 100%; height: 7rem; display: block; background: var(--field); border-radius: .625rem; }
 #graph path, #graph line { vector-effect: non-scaling-stroke; }
 #graph-zero { stroke: var(--control); stroke-width: 1; stroke-dasharray: 3 4; }

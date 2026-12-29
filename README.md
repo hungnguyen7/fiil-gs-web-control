@@ -9,7 +9,7 @@ Web app điều khiển tai nghe **FIIL GS / GS Links** (bản nội địa Trun
 Điều khiển **FIIL GS Links** qua kênh BLE `FDB3` (ghi `FF17`, nhận `FF18`):
 
 - Xem pin, firmware
-- Đổi độ trễ thấp, EQ 5 dải, phím chạm
+- Đổi độ trễ thấp, phím chạm, EQ (15 kiểu có sẵn của FIIL hoặc tự chỉnh 5 dải)
 
 Đã thử với tai thật trên iPhone (Bluefy 3.9.3).
 

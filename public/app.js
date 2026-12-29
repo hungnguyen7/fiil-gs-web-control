@@ -1,7 +1,7 @@
 import {
   ACTIONS, EQ_CUSTOM, EQ_DEFAULT, EQ_MAX, EQ_MIN, KEYS, MATE_READS, PRODUCT_ID, Parser, READS, decode, fullUuid, hex, readRequest, sameEq,
-} from './protocol.js?v=10';
-import { MateSession } from './session.js?v=10';
+} from './protocol.js?v=11';
+import { MateSession } from './session.js?v=11';
 
 const SPP_COMMANDS = 'd52b47bc-2dea-42c4-b26d-20252fceeeb3';
 const MATE = { service: fullUuid('fdb3'), tx: fullUuid('ff17'), rx: fullUuid('ff18') };
@@ -11,6 +11,13 @@ const ACTION_NAMES = {
   7: 'Phát/Dừng', 8: 'Độ trễ thấp',
 };
 const GESTURES = { 1: 'Chạm 1 lần', 2: 'Chạm 2 lần', 3: 'Chạm 3 lần', 0: 'Chạm giữ' };
+
+// Modes of the FIIL app for the GS Links. The sound of each is tuned by FIIL inside the earbuds.
+const BASICS = { 'Gốc': EQ_DEFAULT, 'Bass': 1, 'Treble': 2 };
+const GENRES = {
+  'Hoài niệm': 3, Jazz: 4, 'Nhẹ nhàng': 5, 'Rạp phim': 6, Metal: 7, Pop: 8, 'R&B': 9, Dance: 10, Rock: 11, 'Điện tử': 12,
+  'Bass mạnh': 13, 'Nhịp điệu': 14,
+};
 
 // Curves of this page, not the presets of the FIIL app. For the five bands of the GS Links.
 // The contrast comes from cuts as much as boosts: large boosts can distort at high volume.
@@ -25,7 +32,6 @@ const CURVES = {
 // From the FIIL app, for the GS Links.
 const FREQUENCIES = { 5: ['63 Hz', '250 Hz', '1 kHz', '4 kHz', '8 kHz'] };
 
-const DEFAULT_NAME = 'Mặc định';
 const MINE = 'Của tôi';
 
 /** The curve last saved from the sliders, so that trying another one does not lose it. */
@@ -40,7 +46,6 @@ function myCurve() {
 }
 
 function presetOf(name) {
-  if (name === DEFAULT_NAME) return { mode: EQ_DEFAULT, gains: [0, 0, 0, 0, 0] };
   const gains = name === MINE ? myCurve() : CURVES[name];
   return gains && { mode: EQ_CUSTOM, gains: [...gains] };
 }
@@ -140,6 +145,7 @@ async function openSerial(onBytes, onClosed) {
 
 async function connect(open) {
   state = {};
+  ownTab = null;
   render();
   let receive = () => {};
   let ended = false;
@@ -309,6 +315,7 @@ async function restore() {
 
 let draft = null; // EQ being edited: { mode, gains }
 let shownEq = '';
+let ownTab = null; // which EQ tab is open; null follows the earbuds
 
 function productName() {
   if (typeof state.product === 'number') return state.product === PRODUCT_ID ? 'FIIL GS' : `Khác (mã ${state.product})`;
@@ -368,6 +375,13 @@ function renderEq() {
     row.querySelector('output').textContent = `${signed(draft.gains[i])} dB`;
   });
   drawCurve(draft.gains);
+  const own = ownTab ?? eq.mode === EQ_CUSTOM;
+  $('tab-fiil').setAttribute('aria-pressed', !own);
+  $('tab-own').setAttribute('aria-pressed', own);
+  $('fiil-eq').hidden = own;
+  $('own-eq').hidden = !own;
+  $('own-hint').hidden = draft.mode === EQ_CUSTOM;
+  for (const b of $('fiil-eq').querySelectorAll('button')) b.setAttribute('aria-pressed', Number(b.dataset.mode) === eq.mode);
   for (const b of $('curves').children) {
     const preset = presetOf(b.textContent);
     b.hidden = !preset;
@@ -430,7 +444,7 @@ function keyField(key) {
   return el('label', {}, ear, select);
 }
 
-for (const name of [DEFAULT_NAME, ...Object.keys(CURVES), MINE]) {
+for (const name of [...Object.keys(CURVES), MINE]) {
   const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
   button.addEventListener('click', () => {
     draft = presetOf(name);
@@ -438,6 +452,25 @@ for (const name of [DEFAULT_NAME, ...Object.keys(CURVES), MINE]) {
     if (!sameEq(draft, state.eq)) change('eq', draft, `EQ ${name}`);
   });
   $('curves').append(button);
+}
+
+for (const [box, presets] of [['basics', BASICS], ['genres', GENRES]]) {
+  for (const [name, mode] of Object.entries(presets)) {
+    const button = el('button', { type: 'button', textContent: name });
+    button.dataset.mode = mode;
+    // Like the FIIL app: only the mode changes, the stored custom curve is sent along as it is.
+    button.addEventListener('click', () => {
+      if (mode !== state.eq.mode) change('eq', { mode, gains: state.eq.gains }, `EQ ${name}`);
+    });
+    $(box).append(button);
+  }
+}
+
+for (const [id, own] of [['tab-fiil', false], ['tab-own', true]]) {
+  $(id).addEventListener('click', () => {
+    ownTab = own;
+    renderEq();
+  });
 }
 
 $('latency').addEventListener('change', (e) => change('lowLatency', e.target.checked, 'Độ trễ thấp'));
@@ -482,7 +515,7 @@ const hasSerial = 'serial' in navigator;
 connectButton('ble', hasBle, openBle);
 connectButton('serial', hasSerial, openSerial);
 $('unsupported').hidden = hasBle || hasSerial;
-log('Bản trang: 10');
+log('Bản trang: 11');
 log(navigator.userAgent);
 render();
 

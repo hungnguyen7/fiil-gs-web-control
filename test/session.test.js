@@ -88,6 +88,16 @@ test('puts the old value back when the result is wrong', async () => {
   assert.equal(buds.eq[1], 0);
 });
 
+test('picks a FIIL preset by its mode', async () => {
+  const { buds, session } = connect();
+  await session.change('eq', BASS);
+  await session.change('eq', { mode: 11, gains: BASS.gains });
+  assert.equal((await session.read('eq')).mode, 11);
+  buds.mode = 'ignore';
+  await assert.rejects(session.change('eq', { mode: 4, gains: BASS.gains }), /vẫn ở giá trị cũ/);
+  assert.equal((await session.read('eq')).mode, 11);
+});
+
 test('goes back to the default EQ although the custom curve stays stored', async () => {
   const { buds, session } = connect();
   await session.change('eq', BASS);
