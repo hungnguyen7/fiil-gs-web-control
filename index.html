@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FIIL GS Web Control</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#d5d8dc, #3a3f45); --accent: light-dark(#0b6b57, #5fd0b5); }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; }
+  h1 { font-size: 1.4rem; margin: 0; }
+  p { margin: .5rem 0 1rem; }
+  button { font: inherit; padding: .7rem 1rem; border-radius: .5rem; border: 1px solid var(--accent); background: none; color: var(--accent); }
+  button:disabled { opacity: .5; }
+  .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; border-block: 1px solid var(--line); padding: 1rem 0; }
+  dt { font-size: .85rem; opacity: .75; }
+  dd { margin: 0; font-size: 1.2rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  pre { font-size: .75rem; height: 18rem; overflow: auto; border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #status { font-weight: 600; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<h1>FIIL GS Web Control</h1>
+<p>Trang dò thử: chỉ đọc thông tin, không thay đổi cài đặt tai nghe.</p>
+<p id="unsupported" hidden>Trình duyệt này không hỗ trợ Bluetooth. Trên iPhone hãy mở trang bằng Bluefy; trên máy tính dùng Chrome hoặc Edge. Trang phải chạy qua HTTPS hoặc localhost.</p>
+<div class="actions">
+  <button id="ble" hidden>Dò qua Bluetooth LE</button>
+  <button id="serial" hidden>Đọc qua Bluetooth thường</button>
+</div>
+<p id="status" role="status">Chưa kết nối</p>
+<dl>
+  <div><dt>Tai trái</dt><dd id="left">–</dd></div>
+  <div><dt>Tai phải</dt><dd id="right">–</dd></div>
+  <div><dt>Hộp sạc</dt><dd id="box">–</dd></div>
+  <div><dt>Mẫu tai</dt><dd id="product">–</dd></div>
+  <div><dt>Firmware</dt><dd id="firmware">–</dd></div>
+  <div><dt>Mã EQ</dt><dd id="eq">–</dd></div>
+</dl>
+<button id="copy">Chép nhật ký</button>
+<pre id="log"></pre>
+<script type="module" src="app.js"></script>
+</body>
+</html>
