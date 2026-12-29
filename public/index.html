@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3f4f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121513" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Control FIIL GS Links earbuds from the browser: battery, EQ, touch controls and low latency.">
 <title>FIIL GS Web Control</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -37,10 +38,13 @@
 </svg>
 <header>
   <div>
-    <h1 id="product">FIIL GS Web Control</h1>
-    <p id="subtitle" class="hint">Điều khiển tai nghe FIIL GS Links</p>
+    <h1 id="product" translate="no">FIIL GS Web Control</h1>
+    <p id="subtitle" class="hint"></p>
   </div>
-  <button id="disconnect" class="quiet" hidden>Ngắt kết nối</button>
+  <div id="languages" class="tabs" role="group" data-i18n-label="language" translate="no">
+    <button lang="vi" aria-label="Ti&#7871;ng Vi&#7879;t">VI</button>
+    <button lang="en" aria-label="English">EN</button>
+  </div>
 </header>
 
 <main>
@@ -48,75 +52,76 @@
     <div class="hero" aria-hidden="true">
       <svg><use href="#bud"/></svg><svg class="flip"><use href="#bud"/></svg>
     </div>
-    <h2>Kết nối tai nghe</h2>
+    <h2 data-i18n="connectTitle"></h2>
     <ol>
-      <li>Lấy tai nghe ra khỏi hộp.</li>
-      <li>Đóng app <span translate="no">fiil+</span> nếu đang mở.</li>
-      <li>Bấm kết nối và chọn <strong translate="no">LE-FIIL GS Links</strong>.</li>
+      <li data-i18n="step1"></li>
+      <li data-i18n="step2"></li>
+      <li data-i18n-html="step3Html"></li>
     </ol>
     <div id="connect">
-      <button id="ble" class="primary" hidden>Kết nối</button>
-      <button id="serial" hidden>Kết nối qua Bluetooth thường</button>
+      <button id="ble" class="primary" data-i18n="connect" hidden></button>
+      <button id="serial" data-i18n="connectClassic" hidden></button>
     </div>
-    <p id="unsupported" hidden>Trình duyệt này không hỗ trợ Bluetooth. <strong>Trên iPhone, bạn phải tải thêm app <a href="https://apps.apple.com/app/id1492822055" translate="no">Bluefy</a></strong> (miễn phí) rồi mở trang này trong Bluefy. Trên máy tính, dùng Chrome hoặc Edge.</p>
+    <p id="unsupported" data-i18n-html="unsupportedHtml" hidden></p>
   </section>
 
-  <section id="battery" class="card" aria-label="Pin" hidden>
-    <div class="cell"><svg aria-hidden="true"><use href="#bud"/></svg><span>Tai trái</span><strong id="left">–</strong><div class="bar"><i></i></div></div>
-    <div class="cell"><svg class="flip" aria-hidden="true"><use href="#bud"/></svg><span>Tai phải</span><strong id="right">–</strong><div class="bar"><i></i></div></div>
-    <div class="cell"><svg aria-hidden="true"><use href="#case"/></svg><span>Hộp sạc</span><strong id="box">–</strong><div class="bar"><i></i></div></div>
+  <section id="battery" class="card" data-i18n-label="battery" hidden>
+    <div class="cell"><svg aria-hidden="true"><use href="#bud"/></svg><span data-i18n="left"></span><strong id="left"></strong><div class="bar"><i></i></div></div>
+    <div class="cell"><svg class="flip" aria-hidden="true"><use href="#bud"/></svg><span data-i18n="right"></span><strong id="right"></strong><div class="bar"><i></i></div></div>
+    <div class="cell"><svg aria-hidden="true"><use href="#case"/></svg><span data-i18n="case"></span><strong id="box"></strong><div class="bar"><i></i></div></div>
     <p id="battery-at" class="hint"></p>
   </section>
 
   <div id="controls" hidden>
     <section id="eq-section" class="card">
-      <h2>Âm thanh</h2>
-      <div class="tabs" role="group" aria-label="Nguồn EQ">
-        <button id="tab-fiil">Kiểu của FIIL</button>
-        <button id="tab-own">Tự chỉnh</button>
+      <h2 data-i18n="sound"></h2>
+      <div class="tabs" role="group" data-i18n-label="soundSource">
+        <button id="tab-fiil" data-i18n="fiilPresets"></button>
+        <button id="tab-own" data-i18n="custom"></button>
       </div>
       <div id="fiil-eq">
-        <div id="basics" class="options" role="group" aria-label="Kiểu chung"></div>
-        <h3>Theo thể loại</h3>
-        <div id="genres" class="options" role="group" aria-label="Theo thể loại"></div>
+        <div id="basics" class="options" role="group" data-i18n-label="general"></div>
+        <h3 data-i18n="byGenre"></h3>
+        <div id="genres" class="options" role="group" data-i18n-label="byGenre"></div>
       </div>
       <div id="own-eq">
-      <div id="curves" class="options" role="group" aria-label="Kiểu tự chỉnh"></div>
-      <p id="own-hint" class="hint">Tai đang dùng kiểu của FIIL. Chạm một kiểu hoặc kéo thanh trượt để chuyển sang tự chỉnh.</p>
-      <svg id="graph" viewBox="0 0 320 120" preserveAspectRatio="none" aria-hidden="true">
-        <path id="graph-fill"/><line id="graph-zero" x1="0" x2="320"/><path id="graph-line"/>
-      </svg>
-      <div id="bands"></div>
-      <div id="eq-actions" hidden>
-        <button id="eq-cancel">Huỷ</button>
-        <button id="eq-save" class="primary">Lưu thành “Của tôi”</button>
-      </div>
+        <div id="curves" class="options" role="group" data-i18n-label="custom"></div>
+        <p id="own-hint" class="hint" data-i18n="customHint"></p>
+        <svg id="graph" viewBox="0 0 320 120" preserveAspectRatio="none" aria-hidden="true">
+          <path id="graph-fill"/><line id="graph-zero" x1="0" x2="320"/><path id="graph-line"/>
+        </svg>
+        <div id="bands"></div>
+        <div id="eq-actions" hidden>
+          <button id="eq-cancel" data-i18n="cancel"></button>
+          <button id="eq-save" class="primary" data-i18n="saveMine"></button>
+        </div>
       </div>
     </section>
 
     <section id="keys-section" class="card">
-      <h2>Thao tác chạm</h2>
+      <h2 data-i18n="touch"></h2>
       <div id="keys"></div>
     </section>
 
     <section id="latency-section" class="card">
       <label class="switch">
-        <span><strong>Độ trễ thấp</strong><span class="hint">Tiếng khớp hình hơn khi chơi game</span></span>
+        <span><strong data-i18n="lowLatency"></strong><span class="hint" data-i18n="lowLatencyHint"></span></span>
         <input type="checkbox" id="latency" role="switch">
       </label>
     </section>
 
-    <button id="restore" class="wide">Trả lại cài đặt ban đầu</button>
+    <button id="restore" class="wide" data-i18n="restore"></button>
   </div>
+  <button id="disconnect" class="wide" data-i18n="disconnect" hidden></button>
 
   <details>
-    <summary>Chẩn đoán</summary>
-    <pre id="log" tabindex="0" aria-label="Nhật ký"></pre>
-    <button id="copy">Chép nhật ký</button>
+    <summary data-i18n="diagnostics"></summary>
+    <pre id="log" tabindex="0" data-i18n-label="log"></pre>
+    <button id="copy" data-i18n="copyLog"></button>
   </details>
 </main>
 
-<footer class="hint">Dự án cá nhân, không thuộc về FIIL.</footer>
+<footer class="hint" data-i18n="footer"></footer>
 <p id="status" role="status" hidden></p>
 <script type="module" src="app.js"></script>
 </body>

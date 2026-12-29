@@ -1,38 +1,34 @@
 import {
   ACTIONS, EQ_CUSTOM, EQ_DEFAULT, EQ_MAX, EQ_MIN, KEYS, MATE_READS, PRODUCT_ID, Parser, READS, decode, fullUuid, hex, readRequest, sameEq,
 } from './protocol.js';
-import { MateSession } from './session.js';
+import { has, language, setLanguage, t } from './i18n.js';
+import { EarbudsError, MateSession } from './session.js';
 
 const SPP_COMMANDS = 'd52b47bc-2dea-42c4-b26d-20252fceeeb3';
 const MATE = { service: fullUuid('fdb3'), tx: fullUuid('ff17'), rx: fullUuid('ff18') };
 
-const ACTION_NAMES = {
-  0: 'Không làm gì', 2: 'Trợ lý ảo', 3: 'Bài trước', 4: 'Bài tiếp', 5: 'Âm lượng +', 6: 'Âm lượng −',
-  7: 'Phát/Dừng', 8: 'Độ trễ thấp',
-};
-const GESTURES = { 1: 'Chạm 1 lần', 2: 'Chạm 2 lần', 3: 'Chạm 3 lần', 0: 'Chạm giữ' };
+const VERSION = 14;
 
 // Modes of the FIIL app for the GS Links. The sound of each is tuned by FIIL inside the earbuds.
-const BASICS = { 'Gốc': EQ_DEFAULT, 'Bass': 1, 'Treble': 2 };
+const BASICS = { default: EQ_DEFAULT, bass: 1, treble: 2 };
 const GENRES = {
-  'Hoài niệm': 3, Jazz: 4, 'Nhẹ nhàng': 5, 'Rạp phim': 6, Metal: 7, Pop: 8, 'R&B': 9, Dance: 10, Rock: 11, 'Điện tử': 12,
-  'Bass mạnh': 13, 'Nhịp điệu': 14,
+  nostalgia: 3, jazz: 4, light: 5, theater: 6, metal: 7, pop: 8, rnb: 9, dance: 10, rock: 11, electronic: 12, heavyBass: 13, rhythm: 14,
 };
 
 // Curves of this page, not the presets of the FIIL app. For the five bands of the GS Links.
 // The contrast comes from cuts as much as boosts: large boosts can distort at high volume.
 const CURVES = {
-  'Cân bằng': [4, -1, -1, 2, 3],
-  'Bass sâu': [6, 1, -4, -3, -1],
-  'Giọng hát': [-6, -3, 3, 4, -1],
-  'Trong trẻo': [-4, -4, -1, 4, 5],
-  'Sôi động': [5, -1, -5, 2, 4],
-  'Êm dịu': [3, 2, 0, -5, -6],
+  balanced: [4, -1, -1, 2, 3],
+  deepBass: [6, 1, -4, -3, -1],
+  vocal: [-6, -3, 3, 4, -1],
+  clear: [-4, -4, -1, 4, 5],
+  lively: [5, -1, -5, 2, 4],
+  relaxed: [3, 2, 0, -5, -6],
 };
 // From the FIIL app, for the GS Links.
 const FREQUENCIES = { 5: ['63 Hz', '250 Hz', '1 kHz', '4 kHz', '8 kHz'] };
 
-const MINE = 'Của tôi';
+const MINE = 'mine';
 
 /** The curve last saved from the sliders, so that trying another one does not lose it. */
 function myCurve() {
@@ -53,7 +49,7 @@ function presetOf(name) {
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Bluefy may throw something other than an Error.
-const describe = (e) => e?.message || e?.name || String(e);
+const describe = (e) => (has(`error.${e?.reason}`) ? t(`error.${e.reason}`) : e?.message || e?.name || String(e));
 const percent = (v) => (v == null ? '–' : `${v}%`);
 const signed = (v) => (v > 0 ? `+${v}` : `${v}`);
 
@@ -63,7 +59,7 @@ let state = {};
 let busy = false;
 
 function log(line) {
-  $('log').textContent += `${new Date().toLocaleTimeString('vi-VN')}  ${line}\n`;
+  $('log').textContent += `${new Date().toLocaleTimeString('en-GB')}  ${line}\n`;
   $('log').scrollTop = $('log').scrollHeight;
 }
 
@@ -83,7 +79,7 @@ function status(text, tone = 'done') {
 
 async function openBle(onBytes, onClosed) {
   const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [MATE.service] });
-  status(`Đang kết nối ${device.name ?? 'thiết bị không tên'}…`, 'busy');
+  status(device.name ? t('connectingTo', { name: device.name }) : t('connecting'), 'busy');
   const server = await device.gatt.connect();
   try {
     let chars;
@@ -91,11 +87,11 @@ async function openBle(onBytes, onClosed) {
       chars = await (await server.getPrimaryService(MATE.service)).getCharacteristics();
     } catch (e) {
       log(`FDB3: ${describe(e)}`);
-      throw new Error('Thiết bị này không có kênh điều khiển FIIL.');
+      throw new EarbudsError('noChannel');
     }
     const tx = chars.find((c) => fullUuid(c.uuid) === MATE.tx);
     const rx = chars.find((c) => fullUuid(c.uuid) === MATE.rx);
-    if (!tx || !rx) throw new Error('Thiết bị này không có kênh điều khiển FIIL.');
+    if (!tx || !rx) throw new EarbudsError('noChannel');
     rx.addEventListener('characteristicvaluechanged', (e) => {
       const v = e.target.value;
       onBytes(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
@@ -118,7 +114,7 @@ async function openSerial(onBytes, onClosed) {
     allowedBluetoothServiceClassIds: [SPP_COMMANDS],
     filters: [{ bluetoothServiceClassId: SPP_COMMANDS }],
   });
-  status('Đang kết nối…', 'busy');
+  status(t('connecting'), 'busy');
   await port.open({ baudRate: 115200 });
   const reader = port.readable.getReader();
   const writer = port.writable.getWriter();
@@ -128,7 +124,7 @@ async function openSerial(onBytes, onClosed) {
       if (done) return;
       onBytes(value);
     }
-  })().catch((e) => log(`Kênh đọc dừng: ${describe(e)}`)).finally(() => onClosed());
+  })().catch((e) => log(`Reading stopped: ${describe(e)}`)).finally(() => onClosed());
   return {
     send: (packet) => writer.write(packet),
     close: async () => {
@@ -158,7 +154,7 @@ async function connect(open) {
       ended = true;
       if (close !== shut) return;
       session = close = null;
-      status('Đã ngắt kết nối.');
+      status(t('disconnected'));
       render();
     },
   );
@@ -195,11 +191,11 @@ async function connect(open) {
         log(`${name}: ${describe(e)}`);
       }
     }
-    if (ended) throw new Error('Tai nghe đã ngắt kết nối.');
+    if (ended) throw new EarbudsError('disconnected');
     session = mate;
     keepOriginal();
     refreshBattery(mate);
-    status(`Đã kết nối ${state.product ?? 'tai nghe'}.`);
+    status(t('connected', { name: state.product ?? t('earbuds') }));
   } catch (e) {
     await shut().catch(() => {});
     throw e;
@@ -224,10 +220,10 @@ async function readOlderModel(send, onReceive) {
     for (let i = 0; i < 20 && !got.has(name); i++) await sleep(100);
     if (name === 'product' && !got.has(name)) break;
   }
-  if (!got.size) throw new Error('Tai nghe không trả lời.');
+  if (!got.size) throw new EarbudsError('noReply');
   await close();
   render();
-  status('Mẫu tai này mới chỉ xem được thông tin, chưa điều khiển được.');
+  status(t('readOnlyModel'));
 }
 
 /** The earbuds do not always report a new level by themselves. */
@@ -240,16 +236,16 @@ async function refreshBattery(mate) {
   }
 }
 
-async function change(name, value, text) {
+async function change(name, value, setting) {
   if (!session || busy) return;
   busy = true;
   render();
-  status(`${text}: đang lưu…`, 'busy');
+  status(t('saving', { setting }), 'busy');
   try {
     await session.change(name, value);
-    status(`${text}: đã lưu vào tai nghe`);
+    status(t('saved', { setting }));
   } catch (e) {
-    status(`${text}: ${describe(e)}`, 'error');
+    status(t('notSaved', { setting, reason: describe(e) }), 'error');
     shownEq = '';
   } finally {
     busy = false;
@@ -267,7 +263,7 @@ function keepOriginal() {
     if (!eq || !keys || lowLatency === undefined || localStorage.getItem(originalKey())) return;
     localStorage.setItem(originalKey(), JSON.stringify({ eq, keys, lowLatency }));
   } catch (e) {
-    log(`Không lưu được cài đặt ban đầu: ${describe(e)}`);
+    log(`Original settings not stored: ${describe(e)}`);
   }
 }
 
@@ -296,7 +292,7 @@ async function restore() {
   if (!session || busy) return;
   busy = true;
   render();
-  status('Đang trả lại cài đặt ban đầu…', 'busy');
+  status(t('restoring'), 'busy');
   let failed = 0;
   for (const [name, value] of toOriginal()) {
     try {
@@ -308,7 +304,7 @@ async function restore() {
   }
   busy = false;
   render();
-  status(failed ? `Còn ${failed} cài đặt chưa trả lại được.` : 'Đã trả lại cài đặt ban đầu.', failed ? 'error' : 'done');
+  status(failed ? t('restoreFailed', { count: failed }) : t('restored'), failed ? 'error' : 'done');
 }
 
 // ---- Page ----
@@ -318,7 +314,7 @@ let shownEq = '';
 let ownTab = null; // which EQ tab is open; null follows the earbuds
 
 function productName() {
-  if (typeof state.product === 'number') return state.product === PRODUCT_ID ? 'FIIL GS' : `Khác (mã ${state.product})`;
+  if (typeof state.product === 'number') return state.product === PRODUCT_ID ? 'FIIL GS' : `FIIL (${state.product})`;
   return state.product ?? 'FIIL GS Web Control';
 }
 
@@ -331,11 +327,11 @@ function render() {
     cell.classList.toggle('low', value != null && value <= 20);
   }
   $('product').textContent = productName();
-  $('subtitle').textContent = state.firmware ? `Firmware ${state.firmware}` : 'Điều khiển tai nghe FIIL GS Links';
+  $('subtitle').textContent = state.firmware ? t('firmware', { version: state.firmware }) : t('tagline');
 
   $('welcome').hidden = !!session;
   $('battery').hidden = !state.battery;
-  $('battery-at').textContent = state.batteryAt ? `Cập nhật lúc ${state.batteryAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : '';
+  $('battery-at').textContent = state.batteryAt ? t('updatedAt', { time: state.batteryAt.toLocaleTimeString(language(), { hour: 'numeric', minute: '2-digit' }) }) : '';
   $('disconnect').hidden = !session;
   $('controls').hidden = !session;
   if (!session) return;
@@ -383,7 +379,7 @@ function renderEq() {
   $('own-hint').hidden = draft.mode === EQ_CUSTOM;
   for (const b of $('fiil-eq').querySelectorAll('button')) b.setAttribute('aria-pressed', Number(b.dataset.mode) === eq.mode);
   for (const b of $('curves').children) {
-    const preset = presetOf(b.textContent);
+    const preset = presetOf(b.dataset.curve);
     b.hidden = !preset;
     b.setAttribute('aria-pressed', !!preset && sameEq(preset, draft));
   }
@@ -421,12 +417,12 @@ function renderKeys() {
     $('keys').replaceChildren();
     for (const taps of [1, 2, 3, 0]) {
       const keys = known.filter((k) => KEYS[k][1] === taps);
-      if (keys.length) $('keys').append(el('div', { className: 'gesture' }, el('h3', { textContent: GESTURES[taps] }), ...keys.map(keyField)));
+      if (keys.length) $('keys').append(el('div', { className: 'gesture' }, el('h3', { textContent: t(`gesture.${taps}`) }), ...keys.map(keyField)));
     }
   }
   for (const select of $('keys').querySelectorAll('select')) {
     const action = state.keys[select.dataset.key];
-    if (![...select.options].some((o) => Number(o.value) === action)) select.add(new Option(`Khác (mã ${action})`, action));
+    if (![...select.options].some((o) => Number(o.value) === action)) select.add(new Option(t('otherAction', { code: action }), action));
     select.value = action;
     select.disabled = busy;
   }
@@ -434,33 +430,36 @@ function renderKeys() {
 
 function keyField(key) {
   const [side, taps] = KEYS[key];
-  const ear = side === 'left' ? 'Tai trái' : 'Tai phải';
-  const select = el('select', { ariaLabel: `${GESTURES[taps]}, ${ear.toLowerCase()}` });
+  const ear = t(side);
+  const select = el('select', { ariaLabel: `${t(`gesture.${taps}`)}, ${ear}` });
   select.dataset.key = key;
-  for (const a of ACTIONS) select.add(new Option(ACTION_NAMES[a], a));
+  for (const a of ACTIONS) select.add(new Option(t(`action.${a}`), a));
   select.addEventListener('change', () => {
-    change('key', { key: Number(key), action: Number(select.value) }, `${ear}, ${GESTURES[taps].toLowerCase()}`);
+    change('key', { key: Number(key), action: Number(select.value) }, `${ear} · ${t(`gesture.${taps}`)}`);
   });
   return el('label', {}, ear, select);
 }
 
 for (const name of [...Object.keys(CURVES), MINE]) {
-  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
+  const button = el('button', { type: 'button' });
+  button.dataset.curve = name;
+  button.dataset.i18n = `curve.${name}`;
   button.addEventListener('click', () => {
     draft = presetOf(name);
     renderEq();
-    if (!sameEq(draft, state.eq)) change('eq', draft, `EQ ${name}`);
+    if (!sameEq(draft, state.eq)) change('eq', draft, name === MINE ? t('eqMine') : t('eqChange', { name: t(`curve.${name}`) }));
   });
   $('curves').append(button);
 }
 
 for (const [box, presets] of [['basics', BASICS], ['genres', GENRES]]) {
   for (const [name, mode] of Object.entries(presets)) {
-    const button = el('button', { type: 'button', textContent: name });
+    const button = el('button', { type: 'button' });
     button.dataset.mode = mode;
+    button.dataset.i18n = `fiil.${name}`;
     // Like the FIIL app: only the mode changes, the stored custom curve is sent along as it is.
     button.addEventListener('click', () => {
-      if (mode !== state.eq.mode) change('eq', { mode, gains: state.eq.gains }, `EQ ${name}`);
+      if (mode !== state.eq.mode) change('eq', { mode, gains: state.eq.gains }, t('eqChange', { name: t(`fiil.${name}`) }));
     });
     $(box).append(button);
   }
@@ -473,14 +472,14 @@ for (const [id, own] of [['tab-fiil', false], ['tab-own', true]]) {
   });
 }
 
-$('latency').addEventListener('change', (e) => change('lowLatency', e.target.checked, 'Độ trễ thấp'));
+$('latency').addEventListener('change', (e) => change('lowLatency', e.target.checked, t('lowLatency')));
 $('eq-save').addEventListener('click', () => {
   try {
     localStorage.setItem('my-eq', JSON.stringify(draft.gains));
   } catch (e) {
-    log(`Không lưu được đường cong: ${describe(e)}`);
+    log(`Curve not stored: ${describe(e)}`);
   }
-  change('eq', draft, `EQ ${MINE}`);
+  change('eq', draft, t('eqMine'));
 });
 $('eq-cancel').addEventListener('click', () => {
   shownEq = '';
@@ -489,7 +488,7 @@ $('eq-cancel').addEventListener('click', () => {
 $('restore').addEventListener('click', restore);
 $('disconnect').addEventListener('click', async () => {
   await close?.().catch((e) => log(describe(e)));
-  status('Đã ngắt kết nối.');
+  status(t('disconnected'));
   render();
 });
 
@@ -501,8 +500,8 @@ function connectButton(id, supported, open) {
     try {
       await connect(open);
     } catch (e) {
-      if (e?.name === 'NotFoundError') status('Chưa chọn thiết bị.');
-      else status(`Chưa kết nối được: ${describe(e)}`, 'error');
+      if (e?.name === 'NotFoundError') status(t('noDeviceChosen'));
+      else status(t('connectFailed', { reason: describe(e) }), 'error');
       render();
     } finally {
       buttons.forEach((b) => (b.disabled = false));
@@ -515,17 +514,36 @@ const hasSerial = 'serial' in navigator;
 connectButton('ble', hasBle, openBle);
 connectButton('serial', hasSerial, openSerial);
 $('unsupported').hidden = hasBle || hasSerial;
-log('Bản trang: 13');
+log(`Version ${VERSION}`);
 log(navigator.userAgent);
-render();
+
+/** Fills in every text of the page in the current language. */
+function translate() {
+  document.documentElement.lang = language();
+  for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n, { version: VERSION });
+  for (const node of document.querySelectorAll('[data-i18n-html]')) node.innerHTML = t(node.dataset.i18nHtml);
+  for (const node of document.querySelectorAll('[data-i18n-label]')) node.ariaLabel = t(node.dataset.i18nLabel);
+  for (const b of $('languages').children) b.setAttribute('aria-pressed', b.lang === language());
+  $('keys').dataset.known = ''; // builds the touch controls again
+  if ($('status').dataset.tone !== 'busy') $('status').hidden = true;
+  render();
+}
+
+for (const b of $('languages').children) {
+  b.addEventListener('click', () => {
+    setLanguage(b.lang);
+    translate();
+  });
+}
+translate();
 
 $('copy').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText($('log').textContent);
-    $('copy').textContent = 'Đã chép';
+    $('copy').textContent = t('copied');
   } catch {
     getSelection().selectAllChildren($('log'));
-    $('copy').textContent = 'Hãy chép phần đã chọn';
+    $('copy').textContent = t('copySelected');
   }
-  setTimeout(() => ($('copy').textContent = 'Chép nhật ký'), 2000);
+  setTimeout(() => ($('copy').textContent = t('copyLog')), 2000);
 });

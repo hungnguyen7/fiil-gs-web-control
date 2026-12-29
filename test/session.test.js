@@ -73,18 +73,18 @@ test('changes settings and reads them back', async () => {
 
 test('reports a refused change and does not write again', async () => {
   const { buds, session } = connect('refuse');
-  await assert.rejects(session.change('lowLatency', true), /từ chối/);
+  await assert.rejects(session.change('lowLatency', true), { reason: 'refused' });
   assert.deepEqual(buds.writes, [0x25]);
 });
 
 test('notices a change that is accepted but has no effect', async () => {
   const { session } = connect('ignore');
-  await assert.rejects(session.change('eq', BASS), /vẫn ở giá trị cũ/);
+  await assert.rejects(session.change('eq', BASS), { reason: 'noEffect' });
 });
 
 test('puts the old value back when the result is wrong', async () => {
   const { buds, session } = connect('wrong');
-  await assert.rejects(session.change('eq', BASS), /vẫn ở giá trị cũ/);
+  await assert.rejects(session.change('eq', BASS), { reason: 'noEffect' });
   assert.equal(buds.eq[1], 0);
 });
 
@@ -94,7 +94,7 @@ test('picks a FIIL preset by its mode', async () => {
   await session.change('eq', { mode: 11, gains: BASS.gains });
   assert.equal((await session.read('eq')).mode, 11);
   buds.mode = 'ignore';
-  await assert.rejects(session.change('eq', { mode: 4, gains: BASS.gains }), /vẫn ở giá trị cũ/);
+  await assert.rejects(session.change('eq', { mode: 4, gains: BASS.gains }), { reason: 'noEffect' });
   assert.equal((await session.read('eq')).mode, 11);
 });
 
@@ -109,8 +109,8 @@ test('goes back to the default EQ although the custom curve stays stored', async
 
 test('refuses keys and band counts the earbuds do not have', async () => {
   const { buds, session } = connect();
-  await assert.rejects(session.change('key', { key: 8, action: 4 }), /không có phím/);
-  await assert.rejects(session.change('eq', { mode: 15, gains: Array(10).fill(0) }), /Số dải/);
+  await assert.rejects(session.change('key', { key: 8, action: 4 }), { reason: 'unsupported' });
+  await assert.rejects(session.change('eq', { mode: 15, gains: Array(10).fill(0) }), { reason: 'unsupported' });
   assert.deepEqual(buds.writes, []);
 });
 

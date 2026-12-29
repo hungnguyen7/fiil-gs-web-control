@@ -28,12 +28,12 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 header p { margin-top: .2rem; }
 main, #controls { display: grid; gap: .75rem; }
 .card { background: var(--card); border-radius: 1rem; padding: 1.125rem; display: grid; gap: 1rem; min-width: 0; }
-footer { margin-top: 1.5rem; text-align: center; }
+.card > * { min-width: 0; }
+footer { margin-top: 1.5rem; text-align: center; text-wrap: balance; }
 
 button, select { font: inherit; color: inherit; border: 0; border-radius: .625rem; background: var(--field); min-height: 2.75rem; touch-action: manipulation; }
 button { padding: .5rem 1rem; font-weight: 500; cursor: pointer; }
 button.primary, .options button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-button.quiet { background: none; color: var(--accent); padding-inline: .5rem; margin-right: -.5rem; white-space: nowrap; }
 button.wide { width: 100%; background: var(--card); color: var(--accent); }
 button:disabled, select:disabled, input:disabled { opacity: .55; cursor: default; }
 button:active:not(:disabled) { opacity: .75; }
@@ -51,8 +51,9 @@ button:active:not(:disabled) { opacity: .75; }
 .flip { transform: scaleX(-1); }
 
 .hero { display: flex; justify-content: center; gap: 1.5rem; padding: .75rem 0 .5rem; }
-.hero svg { width: 7.5rem; height: 7.6rem; }
+.hero svg { min-width: 0; width: 7.5rem; height: 7.6rem; }
 #welcome ol { padding-left: 1.25rem; display: grid; gap: .35rem; }
+#welcome li strong { white-space: nowrap; }
 #connect { display: grid; gap: .5rem; }
 
 #battery { grid-template-columns: repeat(3, 1fr); }
@@ -74,6 +75,8 @@ a { color: var(--accent); }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .1875rem; padding: .1875rem; border-radius: .75rem; background: var(--field); }
 .tabs button { background: none; color: var(--muted); min-height: 2.5rem; padding-inline: .25rem; }
 .tabs button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px #0003; }
+#languages { flex: none; }
+#languages button { min-height: 2.25rem; min-width: 2.75rem; font-size: .875rem; }
 #graph { width: 100%; height: 7rem; display: block; background: var(--field); border-radius: .625rem; }
 #graph path, #graph line { vector-effect: non-scaling-stroke; }
 #graph-zero { stroke: var(--control); stroke-width: 1; stroke-dasharray: 3 4; }

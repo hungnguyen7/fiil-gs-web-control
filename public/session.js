@@ -3,6 +3,14 @@ import { MATE_READS, MateParser, decodeMate, mateRequest, mateWrite, sameEq } fr
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/** A failure the page can explain: reason names its text in i18n.js. */
+export class EarbudsError extends Error {
+  constructor(reason) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
 /** Talks to Mate earbuds over any transport. Requests run one at a time. */
 export class MateSession {
   #parser = new MateParser();
@@ -44,17 +52,17 @@ export class MateSession {
       }[name];
       if (!current) throw new Error(`Unknown setting: ${name}`);
       const before = await current();
-      if (name === 'key' && before.action === undefined) throw new Error('Tai nghe không có phím này.');
-      if (name === 'eq' && before.gains.length !== value.gains.length) throw new Error('Số dải EQ không khớp với tai nghe.');
+      if (name === 'key' && before.action === undefined) throw new EarbudsError('unsupported');
+      if (name === 'eq' && before.gains.length !== value.gains.length) throw new EarbudsError('unsupported');
       const same = name === 'eq' ? sameEq : equal;
 
-      if ((await this.#write(name, value)) === false) throw new Error('Tai nghe từ chối thay đổi này.');
+      if ((await this.#write(name, value)) === false) throw new EarbudsError('refused');
       if (await this.#becomes(current, (now) => same(now, value))) return;
       await this.#write(name, before);
       if (await this.#becomes(current, (now) => same(now, before))) {
-        throw new Error('Thay đổi không có tác dụng. Tai nghe vẫn ở giá trị cũ.');
+        throw new EarbudsError('noEffect');
       }
-      throw new Error('Không xác nhận được giá trị trên tai nghe. Hãy kết nối lại để kiểm tra.');
+      throw new EarbudsError('unconfirmed');
     });
   }
 
@@ -69,7 +77,7 @@ export class MateSession {
     const [cmd] = MATE_READS[name];
     const frame = await this.#ask(packet, (f) => f.cid === 39 && (f.cmd === cmd || f.cmd === null));
     const known = decodeMate(frame);
-    if (!known) throw new Error(`Tai nghe không hỗ trợ: ${name}`);
+    if (!known) throw new EarbudsError('unsupported');
     return known.value;
   }
 
@@ -103,7 +111,7 @@ export class MateSession {
         this.#waiting = null;
         finish(result);
       };
-      const timer = setTimeout(() => end(reject)(new Error('Tai nghe không trả lời.')), this.timeout);
+      const timer = setTimeout(() => end(reject)(new EarbudsError('noReply')), this.timeout);
       this.#waiting = { accepts, done: end(resolve) };
       Promise.resolve(this.send(packet)).catch(end(reject));
     });
