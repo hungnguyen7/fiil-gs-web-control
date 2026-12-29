@@ -1,12 +1,15 @@
 # FIIL GS Web Control
 
-Điều khiển tai nghe **FIIL GS Links** ngay trong trình duyệt, kể cả trên iPhone. Không cần cài app `fiil+`, không cần tài khoản.
+Điều khiển tai nghe **FIIL GS Links** ngay trong trình duyệt, kể cả trên iPhone. Không cần app `fiil+`, không cần tài khoản.
 
 **Mở trang: [fiil.hungnlab.cloud](https://fiil.hungnlab.cloud)**
 
+> [!IMPORTANT]
+> **Dùng iPhone thì phải tải thêm app [Bluefy](https://apps.apple.com/app/id1492822055)** (miễn phí), rồi mở trang này bên trong Bluefy. Safari và Chrome trên iPhone không cho trang web dùng Bluetooth nên không kết nối được tai nghe.
+
 ![Màn hình kết nối, các kiểu EQ của FIIL và phần tự chỉnh EQ](docs/screenshot.png)
 
-*In English: an unofficial web app to control FIIL GS Links earbuds from the browser (battery, EQ, touch controls, low latency). On iPhone it needs the Bluefy browser. The interface is in Vietnamese.*
+*In English: an unofficial web app to control FIIL GS Links earbuds from the browser (battery, EQ, touch controls, low latency). On iPhone you must install the [Bluefy](https://apps.apple.com/app/id1492822055) browser and open the page in it. The interface is in Vietnamese.*
 
 > [!NOTE]
 > Dự án cá nhân, không do FIIL làm, duyệt hay hỗ trợ. Bạn tự chịu trách nhiệm khi dùng.
@@ -31,7 +34,7 @@ Cài đặt được ghi vào chính tai nghe, không phải vào điện thoạ
 
 | Thiết bị của bạn | Trình duyệt | Tình trạng |
 |---|---|---|
-| **iPhone** | [Bluefy](https://apps.apple.com/us/app/bluefy-web-ble-browser/id1492822055) (Safari và Chrome trên iPhone không hỗ trợ Bluetooth) | Đã thử với tai thật |
+| **iPhone** | [Bluefy](https://apps.apple.com/app/id1492822055), phải tải thêm từ App Store | Đã thử với tai thật |
 | Máy tính | Chrome hoặc Edge 117 trở lên | Chưa thử với tai thật |
 | Android | Chrome 138 trở lên | Chưa thử với tai thật |
 
@@ -39,9 +42,10 @@ Các kiểu EQ của FIIL và nút trả lại cài đặt ban đầu vừa đư
 
 ## Cách dùng
 
-1. Lấy tai nghe ra khỏi hộp và đóng app `fiil+` nếu đang mở.
-2. Mở [fiil.hungnlab.cloud](https://fiil.hungnlab.cloud). Trên iPhone, mở bằng Bluefy.
-3. Bấm **Kết nối** và chọn **LE-FIIL GS Links**.
+1. **Chỉ với iPhone:** tải [Bluefy](https://apps.apple.com/app/id1492822055) từ App Store và cho phép app dùng Bluetooth khi được hỏi.
+2. Lấy tai nghe ra khỏi hộp và đóng app `fiil+` nếu đang mở.
+3. Mở [fiil.hungnlab.cloud](https://fiil.hungnlab.cloud). Trên iPhone, gõ địa chỉ này vào thanh địa chỉ của Bluefy.
+4. Bấm **Kết nối** và chọn **LE-FIIL GS Links**.
 
 ### Khi gặp trục trặc
 

@@ -515,7 +515,7 @@ const hasSerial = 'serial' in navigator;
 connectButton('ble', hasBle, openBle);
 connectButton('serial', hasSerial, openSerial);
 $('unsupported').hidden = hasBle || hasSerial;
-log('Bản trang: 12');
+log('Bản trang: 13');
 log(navigator.userAgent);
 render();
 
