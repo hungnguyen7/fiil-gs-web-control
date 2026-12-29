@@ -2,83 +2,81 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f4f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121513" media="(prefers-color-scheme: dark)">
 <title>FIIL GS Web Control</title>
-<style>
-  :root { color-scheme: light dark; --line: light-dark(#d5d8dc, #3a3f45); --accent: light-dark(#0b6b57, #5fd0b5); --on-accent: light-dark(#fff, #08241d); --error: light-dark(#b3261e, #ff9b92); }
-  * { box-sizing: border-box; }
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; accent-color: var(--accent); }
-  h1 { font-size: 1.4rem; margin: 0; }
-  h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
-  h3 { font-size: 1rem; margin: 0; }
-  p { margin: .5rem 0 1rem; }
-  button { font: inherit; padding: .7rem 1rem; border-radius: .5rem; border: 1px solid var(--accent); background: none; color: var(--accent); }
-  button:disabled { opacity: .5; }
-  button[aria-pressed="true"], button.primary { background: var(--accent); color: var(--on-accent); }
-  select { font: inherit; padding: .5rem; max-width: 60%; }
-  section { border-top: 1px solid var(--line); padding: 1.25rem 0; }
-  .actions, #connect { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .hint { font-size: .85rem; opacity: .75; }
-  dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; border-top: 1px solid var(--line); padding: 1rem 0; margin: 0; }
-  dt { font-size: .85rem; opacity: .75; }
-  dd { margin: 0; font-size: 1.2rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .row, #bands label, .keys label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3rem; }
-  .row input { width: 1.5rem; height: 1.5rem; }
-  #bands { margin: 1rem 0; }
-  #bands span, #bands output { flex: 0 0 4rem; font-variant-numeric: tabular-nums; }
-  #bands output { text-align: right; }
-  #bands input { flex: 1; min-width: 0; }
-  .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem 2rem; }
-  pre { font-size: .75rem; height: 18rem; overflow: auto; border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-  #status { font-weight: 600; position: sticky; top: 0; background: Canvas; padding: .5rem 0; margin: .5rem 0; z-index: 1; }
-  #status.error { color: var(--error); }
-  [hidden] { display: none !important; }
-</style>
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
-<h1>FIIL GS Web Control</h1>
-<p id="unsupported" hidden>Trình duyệt này không hỗ trợ Bluetooth. Trên iPhone hãy mở trang bằng Bluefy; trên máy tính dùng Chrome hoặc Edge. Trang phải chạy qua HTTPS hoặc localhost.</p>
-<p id="status" role="status">Chưa kết nối</p>
-<div id="connect">
-  <button id="ble" class="primary" hidden>Kết nối qua Bluetooth LE</button>
-  <button id="serial" hidden>Kết nối qua Bluetooth thường</button>
-</div>
-<dl>
-  <div><dt>Tai trái</dt><dd id="left">–</dd></div>
-  <div><dt>Tai phải</dt><dd id="right">–</dd></div>
-  <div><dt>Hộp sạc</dt><dd id="box">–</dd></div>
-  <div><dt>Mẫu tai</dt><dd id="product">–</dd></div>
-  <div><dt>Firmware</dt><dd id="firmware">–</dd></div>
-</dl>
-<div id="controls" hidden>
-  <section id="latency-section">
-    <label class="row"><span><strong>Độ trễ thấp</strong><br><span class="hint">Tiếng khớp hình hơn khi chơi game</span></span><input type="checkbox" id="latency"></label>
-  </section>
-  <section id="eq-section">
-    <h2>EQ</h2>
-    <p class="hint">Chạm một kiểu để nghe ngay. Kéo thanh trượt rồi lưu để có kiểu của riêng bạn.</p>
-    <div id="curves" class="actions"></div>
-    <div id="bands"></div>
-    <button id="eq-save" class="primary">Lưu đường cong này</button>
-    <p class="hint">Tần số của từng dải lấy theo mẫu GS Lite, có thể hơi khác trên tai của bạn.</p>
-  </section>
-  <section id="keys-section">
-    <h2>Phím chạm</h2>
-    <div class="keys">
-      <div id="keys-left"><h3>Tai trái</h3></div>
-      <div id="keys-right"><h3>Tai phải</h3></div>
+<header>
+  <div>
+    <h1 id="product">FIIL GS Web Control</h1>
+    <p id="subtitle" class="hint">Điều khiển tai nghe FIIL GS Links</p>
+  </div>
+  <button id="disconnect" class="quiet" hidden>Ngắt kết nối</button>
+</header>
+
+<main>
+  <section id="welcome" class="card">
+    <h2>Kết nối tai nghe</h2>
+    <ol>
+      <li>Lấy tai nghe ra khỏi hộp.</li>
+      <li>Đóng app <span translate="no">fiil+</span> nếu đang mở.</li>
+      <li>Bấm kết nối và chọn <strong translate="no">LE-FIIL GS Links</strong>.</li>
+    </ol>
+    <div id="connect">
+      <button id="ble" class="primary" hidden>Kết nối</button>
+      <button id="serial" hidden>Kết nối qua Bluetooth thường</button>
     </div>
+    <p id="unsupported" hidden>Trình duyệt này không hỗ trợ Bluetooth. Trên iPhone hãy mở trang bằng <strong>Bluefy</strong>; trên máy tính dùng Chrome hoặc Edge. Trang phải chạy qua HTTPS hoặc localhost.</p>
   </section>
-  <section class="actions">
-    <button id="restore">Trả lại cài đặt ban đầu</button>
-    <button id="disconnect">Ngắt kết nối</button>
+
+  <section id="battery" class="card" aria-label="Pin" hidden>
+    <div class="cell"><span>Tai trái</span><strong id="left">–</strong><div class="bar"><i></i></div></div>
+    <div class="cell"><span>Tai phải</span><strong id="right">–</strong><div class="bar"><i></i></div></div>
+    <div class="cell"><span>Hộp sạc</span><strong id="box">–</strong><div class="bar"><i></i></div></div>
   </section>
-</div>
-<details>
-  <summary>Nhật ký kỹ thuật</summary>
-  <pre id="log"></pre>
-</details>
-<p><button id="copy">Chép nhật ký</button></p>
-<script type="module" src="app.js?v=7"></script>
+
+  <div id="controls" hidden>
+    <section id="eq-section" class="card">
+      <h2>Âm thanh</h2>
+      <div id="curves" role="group" aria-label="Kiểu EQ"></div>
+      <svg id="graph" viewBox="0 0 320 120" preserveAspectRatio="none" aria-hidden="true">
+        <path id="graph-fill"/><line id="graph-zero" x1="0" x2="320"/><path id="graph-line"/>
+      </svg>
+      <div id="bands"></div>
+      <div id="eq-actions" hidden>
+        <button id="eq-cancel">Huỷ</button>
+        <button id="eq-save" class="primary">Lưu thành “Của tôi”</button>
+      </div>
+      <p class="hint">Tần số là ước tính theo mẫu GS Lite.</p>
+    </section>
+
+    <section id="keys-section" class="card">
+      <h2>Thao tác chạm</h2>
+      <div id="keys"></div>
+    </section>
+
+    <section id="latency-section" class="card">
+      <label class="switch">
+        <span><strong>Độ trễ thấp</strong><span class="hint">Tiếng khớp hình hơn khi chơi game</span></span>
+        <input type="checkbox" id="latency" role="switch">
+      </label>
+    </section>
+
+    <button id="restore" class="wide">Trả lại cài đặt ban đầu</button>
+  </div>
+
+  <details>
+    <summary>Chẩn đoán</summary>
+    <pre id="log" tabindex="0" aria-label="Nhật ký"></pre>
+    <button id="copy">Chép nhật ký</button>
+  </details>
+</main>
+
+<footer class="hint">Dự án cá nhân, không thuộc về FIIL.</footer>
+<p id="status" role="status" hidden></p>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

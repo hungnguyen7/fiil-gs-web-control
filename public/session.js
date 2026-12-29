@@ -1,4 +1,4 @@
-import { MATE_READS, MateParser, decodeMate, mateRequest, mateWrite, sameEq } from './protocol.js?v=7';
+import { MATE_READS, MateParser, decodeMate, mateRequest, mateWrite, sameEq } from './protocol.js?v=8';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
