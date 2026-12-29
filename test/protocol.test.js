@@ -47,7 +47,7 @@ test('decodes Mate replies', () => {
   assert.deepEqual(mate(bytes('00 27 02 00 03 FF 01 FF')), { name: 'unlock', value: true });
   assert.deepEqual(mate(MATE_NAME), { name: 'product', value: 'FIIL Key Max' });
   assert.deepEqual(mate(MATE_BATTERY).value, { left: null, right: 80, box: null });
-  assert.equal(mate(bytes('01 27 02 00 06 02 04 03 00 01 01')).value, '3.0.1.1');
+  assert.equal(mate(bytes('01 27 02 00 06 02 04 03 00 01 01')).value, '1.1.0.3');
   assert.deepEqual(mate(bytes('07 27 02 00 0E 04 0C 0A 0E 08 06 04 02 00 01 FA FC FE 02')).value, {
     mode: 14,
     gains: [8, 6, 4, 2, 0, 1, -6, -4, -2, 2],
@@ -79,7 +79,7 @@ test('reads a FIIL GS Links session, skipping voice assistant frames', () => {
   const expected = [
     { name: 'unlock', value: true },
     { name: 'product', value: 'FIIL GS Links' },
-    { name: 'firmware', value: '0.4.3.1' },
+    { name: 'firmware', value: '1.3.4.0' },
     { name: 'battery', value: { left: 100, right: 100, box: 10 } },
     { name: 'eq', value: { mode: 0, gains: [0, 0, 0, 0, 0] } },
   ];

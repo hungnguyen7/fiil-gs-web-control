@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#121513" media="(prefers-color-scheme: dark)">
 <title>FIIL GS Web Control</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <!-- Own drawings of the earbuds and the case, not FIIL pictures. The bud is the left one; the right one is mirrored. -->
@@ -65,6 +65,7 @@
     <div class="cell"><svg aria-hidden="true"><use href="#bud"/></svg><span>Tai trái</span><strong id="left">–</strong><div class="bar"><i></i></div></div>
     <div class="cell"><svg class="flip" aria-hidden="true"><use href="#bud"/></svg><span>Tai phải</span><strong id="right">–</strong><div class="bar"><i></i></div></div>
     <div class="cell"><svg aria-hidden="true"><use href="#case"/></svg><span>Hộp sạc</span><strong id="box">–</strong><div class="bar"><i></i></div></div>
+    <p id="battery-at" class="hint"></p>
   </section>
 
   <div id="controls" hidden>
@@ -79,7 +80,6 @@
         <button id="eq-cancel">Huỷ</button>
         <button id="eq-save" class="primary">Lưu thành “Của tôi”</button>
       </div>
-      <p class="hint">Tần số là ước tính theo mẫu GS Lite.</p>
     </section>
 
     <section id="keys-section" class="card">
@@ -106,6 +106,6 @@
 
 <footer class="hint">Dự án cá nhân, không thuộc về FIIL.</footer>
 <p id="status" role="status" hidden></p>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

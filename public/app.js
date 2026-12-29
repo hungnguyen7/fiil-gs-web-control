@@ -1,7 +1,7 @@
 import {
   ACTIONS, EQ_CUSTOM, EQ_DEFAULT, EQ_MAX, EQ_MIN, KEYS, MATE_READS, PRODUCT_ID, Parser, READS, decode, fullUuid, hex, readRequest, sameEq,
-} from './protocol.js?v=9';
-import { MateSession } from './session.js?v=9';
+} from './protocol.js?v=10';
+import { MateSession } from './session.js?v=10';
 
 const SPP_COMMANDS = 'd52b47bc-2dea-42c4-b26d-20252fceeeb3';
 const MATE = { service: fullUuid('fdb3'), tx: fullUuid('ff17'), rx: fullUuid('ff18') };
@@ -22,7 +22,7 @@ const CURVES = {
   'Sôi động': [5, -1, -5, 2, 4],
   'Êm dịu': [3, 2, 0, -5, -6],
 };
-// From the FIIL app for the GS Lite, the other model with five bands.
+// From the FIIL app, for the GS Links.
 const FREQUENCIES = { 5: ['63 Hz', '250 Hz', '1 kHz', '4 kHz', '8 kHz'] };
 
 const DEFAULT_NAME = 'Mặc định';
@@ -167,7 +167,13 @@ async function connect(open) {
   close = shut;
 
   try {
-    const mate = new MateSession(send, { onValue: ({ name, value }) => { state[name] = value; render(); } });
+    const mate = new MateSession(send, {
+      onValue: ({ name, value }) => {
+        state[name] = value;
+        if (name === 'battery') state.batteryAt = new Date();
+        render();
+      },
+    });
     receive = (bytes) => mate.receive(bytes);
     try {
       await mate.open();
@@ -186,6 +192,7 @@ async function connect(open) {
     if (ended) throw new Error('Tai nghe đã ngắt kết nối.');
     session = mate;
     keepOriginal();
+    refreshBattery(mate);
     status(`Đã kết nối ${state.product ?? 'tai nghe'}.`);
   } catch (e) {
     await shut().catch(() => {});
@@ -215,6 +222,16 @@ async function readOlderModel(send, onReceive) {
   await close();
   render();
   status('Mẫu tai này mới chỉ xem được thông tin, chưa điều khiển được.');
+}
+
+/** The earbuds do not always report a new level by themselves. */
+async function refreshBattery(mate) {
+  for (;;) {
+    await sleep(60000);
+    if (session !== mate) return;
+    if (document.hidden) continue;
+    await mate.read('battery').catch((e) => log(`battery: ${describe(e)}`));
+  }
 }
 
 async function change(name, value, text) {
@@ -311,6 +328,7 @@ function render() {
 
   $('welcome').hidden = !!session;
   $('battery').hidden = !state.battery;
+  $('battery-at').textContent = state.batteryAt ? `Cập nhật lúc ${state.batteryAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : '';
   $('disconnect').hidden = !session;
   $('controls').hidden = !session;
   if (!session) return;
@@ -464,7 +482,7 @@ const hasSerial = 'serial' in navigator;
 connectButton('ble', hasBle, openBle);
 connectButton('serial', hasSerial, openSerial);
 $('unsupported').hidden = hasBle || hasSerial;
-log('Bản trang: 9');
+log('Bản trang: 10');
 log(navigator.userAgent);
 render();
 

@@ -132,7 +132,8 @@ export function decodeMate({ cid, type, cmd, data }) {
     case 'product':
       return { name, value: new TextDecoder().decode(Uint8Array.from(data)) };
     case 'firmware':
-      return { name, value: data.join('.') };
+      // Lowest part first, as the FIIL app shows it for the GS Links.
+      return { name, value: [...data].reverse().join('.') };
     case 'battery': {
       if (data.length < 2) return null;
       const [left, right, box = null] = data.map((v) => (v >= 1 && v <= 100 ? v : null));
@@ -157,7 +158,7 @@ export function decodeMate({ cid, type, cmd, data }) {
   }
 }
 
-// Order from the AB Mate protocol of the chip maker, Bluetrum. Keys 9 and 10 are not documented.
+// Order from the FIIL app for the GS Links. It does not use keys 9 and 10.
 export const KEYS = { 1: ['left', 1], 2: ['right', 1], 3: ['left', 2], 4: ['right', 2], 5: ['left', 3], 6: ['right', 3], 7: ['left', 0], 8: ['right', 0] };
 export const ACTIONS = [0, 2, 3, 4, 5, 6, 7, 8];
 export const EQ_DEFAULT = 0;
