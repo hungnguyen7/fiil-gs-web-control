@@ -1,0 +1,9 @@
+{
+  "name": "fiil-gs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // A route, not a custom domain: the DNS record of the Cloudflare tunnel stays, as a way back.
+  "routes": [{ "pattern": "fiil.hungnlab.cloud/*", "zone_name": "hungnlab.cloud" }],
+  "assets": { "directory": "./public" }
+}

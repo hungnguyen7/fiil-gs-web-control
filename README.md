@@ -28,6 +28,7 @@ Các mẫu dùng dạng gói tin cũ như FIIL GS mới chỉ xem được thôn
 ```bash
 npm start   # http://localhost:8000
 npm test    # cần Node.js
+npm run deploy   # đưa public/ lên Cloudflare, cần `wrangler login` trước
 ```
 
 Trên điện thoại, trang phải được mở qua HTTPS. Tắt `fiil+` và GS Control trước khi kết nối.
