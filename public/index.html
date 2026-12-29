@@ -6,9 +6,35 @@
 <meta name="theme-color" content="#f3f4f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121513" media="(prefers-color-scheme: dark)">
 <title>FIIL GS Web Control</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
+<!-- Own drawings of the earbuds and the case, not FIIL pictures. The bud is the left one; the right one is mirrored. -->
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <defs>
+    <linearGradient id="shell" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" class="shell-1"/><stop offset=".45" class="shell-2"/><stop offset="1" class="shell-3"/></linearGradient>
+    <linearGradient id="hook" x1="1" y1="0" x2="0" y2="1"><stop offset="0" class="shell-1"/><stop offset=".5" class="shell-2"/><stop offset="1" class="shell-3"/></linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9dbbe0"/><stop offset=".5" stop-color="#6485b3"/><stop offset="1" stop-color="#3d5680"/></linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="shell-3"/><stop offset=".28" class="shell-1"/><stop offset=".6" class="shell-2"/><stop offset="1" class="shell-3"/></linearGradient>
+  </defs>
+  <symbol id="bud" viewBox="10 5 380 385">
+    <path class="edge" fill="url(#hook)" d="M140 70C170 25 225 14 268 17c68 5 113 62 111 130-2 66-42 104-90 138-42 29-72 48-97 78-9 11-22 16-38 16H46c-10 0-15-5-17-14-5-21-5-42 0-60 2-9 8-13 17-14l106-6c50-3 95-22 133-49 45-32 66-68 62-111-5-46-41-77-81-74-27 2-44 19-44 45z"/>
+    <path class="gloss" d="M46 303l104-6M352 150c-2 46-32 84-84 115"/>
+    <path class="seam" d="M52 292c-6 24-6 60 0 86"/>
+    <path class="edge" fill="url(#shell)" d="M160 52c-36 14-55 42-55 78v72c0 36 23 54 58 54h14c30 0 47-18 47-50V96c0-32-26-56-64-44z"/>
+    <path fill="url(#metal)" d="M164 82c25 5 42 22 42 48v70c0 24-15 40-42 42z"/>
+    <circle class="mic" cx="140" cy="122" r="4.5"/>
+    <path class="gloss" d="M118 198v-64c0-26 12-48 34-60"/>
+  </symbol>
+  <symbol id="case" viewBox="0 0 380 385">
+    <path class="edge" fill="url(#side)" d="M30 170v82c0 48 72 82 160 82s160-34 160-82v-82z"/>
+    <ellipse class="edge" fill="url(#shell)" cx="190" cy="170" rx="160" ry="66"/>
+    <path class="seam" d="M30 192c0 40 72 70 160 70s160-30 160-70"/>
+    <path class="gloss" d="M62 150c24-24 72-38 128-38"/>
+    <circle class="led" cx="190" cy="296" r="6"/>
+  </symbol>
+</svg>
 <header>
   <div>
     <h1 id="product">FIIL GS Web Control</h1>
@@ -19,6 +45,9 @@
 
 <main>
   <section id="welcome" class="card">
+    <div class="hero" aria-hidden="true">
+      <svg><use href="#bud"/></svg><svg class="flip"><use href="#bud"/></svg>
+    </div>
     <h2>Kết nối tai nghe</h2>
     <ol>
       <li>Lấy tai nghe ra khỏi hộp.</li>
@@ -33,9 +62,9 @@
   </section>
 
   <section id="battery" class="card" aria-label="Pin" hidden>
-    <div class="cell"><span>Tai trái</span><strong id="left">–</strong><div class="bar"><i></i></div></div>
-    <div class="cell"><span>Tai phải</span><strong id="right">–</strong><div class="bar"><i></i></div></div>
-    <div class="cell"><span>Hộp sạc</span><strong id="box">–</strong><div class="bar"><i></i></div></div>
+    <div class="cell"><svg aria-hidden="true"><use href="#bud"/></svg><span>Tai trái</span><strong id="left">–</strong><div class="bar"><i></i></div></div>
+    <div class="cell"><svg class="flip" aria-hidden="true"><use href="#bud"/></svg><span>Tai phải</span><strong id="right">–</strong><div class="bar"><i></i></div></div>
+    <div class="cell"><svg aria-hidden="true"><use href="#case"/></svg><span>Hộp sạc</span><strong id="box">–</strong><div class="bar"><i></i></div></div>
   </section>
 
   <div id="controls" hidden>
@@ -77,6 +106,6 @@
 
 <footer class="hint">Dự án cá nhân, không thuộc về FIIL.</footer>
 <p id="status" role="status" hidden></p>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
