@@ -168,7 +168,8 @@ export function sameEq(a, b) {
   return a.mode === b.mode && (a.mode !== EQ_CUSTOM || String(a.gains) === String(b.gains));
 }
 
-export const EQ_LIMIT = 8;
+export const EQ_MIN = -12;
+export const EQ_MAX = 8;
 
 // The only changes this page can send. Never add 0x24 here: it resets the earbuds to factory settings.
 const MATE_WRITES = {

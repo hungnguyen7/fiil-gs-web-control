@@ -1,7 +1,7 @@
 import {
-  ACTIONS, EQ_CUSTOM, EQ_DEFAULT, EQ_LIMIT, KEYS, MATE_READS, PRODUCT_ID, Parser, READS, decode, fullUuid, hex, readRequest, sameEq,
-} from './protocol.js?v=5';
-import { MateSession } from './session.js?v=5';
+  ACTIONS, EQ_CUSTOM, EQ_DEFAULT, EQ_MAX, EQ_MIN, KEYS, MATE_READS, PRODUCT_ID, Parser, READS, decode, fullUuid, hex, readRequest, sameEq,
+} from './protocol.js?v=7';
+import { MateSession } from './session.js?v=7';
 
 const SPP_COMMANDS = 'd52b47bc-2dea-42c4-b26d-20252fceeeb3';
 const MATE = { service: fullUuid('fdb3'), tx: fullUuid('ff17'), rx: fullUuid('ff18') };
@@ -13,18 +13,37 @@ const ACTION_NAMES = {
 const GESTURES = { 1: 'Chạm 1 lần', 2: 'Chạm 2 lần', 3: 'Chạm 3 lần', 0: 'Chạm giữ' };
 
 // Curves of this page, not the presets of the FIIL app. For the five bands of the GS Links.
+// The contrast comes from cuts as much as boosts: large boosts can distort at high volume.
 const CURVES = {
-  'Tăng bass': [5, 3, 0, 0, 0],
-  'Giọng nói': [-3, 0, 3, 3, 0],
-  'Tăng treble': [0, 0, 0, 3, 5],
-  'Sôi động': [4, 2, -1, 2, 4],
+  'Cân bằng': [4, -1, -1, 2, 3],
+  'Bass sâu': [6, 1, -4, -3, -1],
+  'Giọng hát': [-6, -3, 3, 4, -1],
+  'Trong trẻo': [-4, -4, -1, 4, 5],
+  'Sôi động': [5, -1, -5, 2, 4],
+  'Êm dịu': [3, 2, 0, -5, -6],
 };
 // From the FIIL app for the GS Lite, the other model with five bands.
 const FREQUENCIES = { 5: ['63 Hz', '250 Hz', '1 kHz', '4 kHz', '8 kHz'] };
 
 const DEFAULT_NAME = 'Mặc định';
-const presetOf = (name) =>
-  name === DEFAULT_NAME ? { mode: EQ_DEFAULT, gains: [0, 0, 0, 0, 0] } : { mode: EQ_CUSTOM, gains: [...CURVES[name]] };
+const MINE = 'Của tôi';
+
+/** The curve last saved from the sliders, so that trying another one does not lose it. */
+function myCurve() {
+  try {
+    const gains = JSON.parse(localStorage.getItem('my-eq'));
+    const valid = gains?.length === 5 && gains.every((g) => Number.isInteger(g) && g >= EQ_MIN && g <= EQ_MAX);
+    return valid ? gains : null;
+  } catch {
+    return null;
+  }
+}
+
+function presetOf(name) {
+  if (name === DEFAULT_NAME) return { mode: EQ_DEFAULT, gains: [0, 0, 0, 0, 0] };
+  const gains = name === MINE ? myCurve() : CURVES[name];
+  return gains && { mode: EQ_CUSTOM, gains: [...gains] };
+}
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -202,6 +221,7 @@ async function change(name, value, text) {
     status(`${text}: đã lưu và kiểm tra lại.`);
   } catch (e) {
     status(`${text}: ${describe(e)}`, true);
+    shownEq = '';
   } finally {
     busy = false;
     render();
@@ -302,7 +322,7 @@ function renderEq() {
   if (!$('bands').children.length) {
     FREQUENCIES[5].forEach((label, i) => {
       const row = document.createElement('label');
-      const input = Object.assign(document.createElement('input'), { type: 'range', min: -EQ_LIMIT, max: EQ_LIMIT, step: 1 });
+      const input = Object.assign(document.createElement('input'), { type: 'range', min: EQ_MIN, max: EQ_MAX, step: 1 });
       input.addEventListener('input', () => {
         draft.mode = EQ_CUSTOM;
         draft.gains[i] = Number(input.value);
@@ -316,7 +336,11 @@ function renderEq() {
     row.querySelector('input').value = draft.gains[i];
     row.querySelector('output').textContent = `${signed(draft.gains[i])} dB`;
   });
-  for (const b of $('curves').children) b.setAttribute('aria-pressed', sameEq(presetOf(b.textContent), draft));
+  for (const b of $('curves').children) {
+    const preset = presetOf(b.textContent);
+    b.hidden = !preset;
+    b.setAttribute('aria-pressed', !!preset && sameEq(preset, draft));
+  }
   $('eq-save').disabled = busy || sameEq(draft, eq);
 }
 
@@ -345,17 +369,25 @@ function renderKeys() {
   }
 }
 
-for (const name of [DEFAULT_NAME, ...Object.keys(CURVES)]) {
+for (const name of [DEFAULT_NAME, ...Object.keys(CURVES), MINE]) {
   const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
   button.addEventListener('click', () => {
     draft = presetOf(name);
     renderEq();
+    if (!sameEq(draft, state.eq)) change('eq', draft, `EQ ${name}`);
   });
   $('curves').append(button);
 }
 
 $('latency').addEventListener('change', (e) => change('lowLatency', e.target.checked, 'Độ trễ thấp'));
-$('eq-save').addEventListener('click', () => change('eq', draft, 'EQ'));
+$('eq-save').addEventListener('click', () => {
+  try {
+    localStorage.setItem('my-eq', JSON.stringify(draft.gains));
+  } catch (e) {
+    log(`Không lưu được đường cong: ${describe(e)}`);
+  }
+  change('eq', draft, `EQ ${MINE}`);
+});
 $('restore').addEventListener('click', restore);
 $('disconnect').addEventListener('click', async () => {
   await close?.().catch((e) => log(describe(e)));
@@ -385,7 +417,7 @@ const hasSerial = 'serial' in navigator;
 connectButton('ble', hasBle, openBle);
 connectButton('serial', hasSerial, openSerial);
 $('unsupported').hidden = hasBle || hasSerial;
-log('Bản trang: 5');
+log('Bản trang: 7');
 log(navigator.userAgent);
 render();
 
