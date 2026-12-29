@@ -1,13 +1,13 @@
 import {
   ACTIONS, EQ_CUSTOM, EQ_DEFAULT, EQ_MAX, EQ_MIN, KEYS, MATE_READS, PRODUCT_ID, Parser, READS, decode, fullUuid, hex, readRequest, sameEq,
-} from './protocol.js';
-import { has, language, setLanguage, t } from './i18n.js';
-import { EarbudsError, MateSession } from './session.js';
+} from './protocol.js?v=15';
+import { has, language, setLanguage, t } from './i18n.js?v=15';
+import { EarbudsError, MateSession } from './session.js?v=15';
 
 const SPP_COMMANDS = 'd52b47bc-2dea-42c4-b26d-20252fceeeb3';
 const MATE = { service: fullUuid('fdb3'), tx: fullUuid('ff17'), rx: fullUuid('ff18') };
 
-const VERSION = 14;
+const VERSION = 15; // also in every ?v= of the page: npm test checks it
 
 // Modes of the FIIL app for the GS Links. The sound of each is tuned by FIIL inside the earbuds.
 const BASICS = { default: EQ_DEFAULT, bass: 1, treble: 2 };

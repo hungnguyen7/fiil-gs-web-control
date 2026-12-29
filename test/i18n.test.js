@@ -28,6 +28,17 @@ test('keeps texts out of the page itself', () => {
   for (const name of ['index.html', 'app.js', 'session.js', 'protocol.js']) assert.doesNotMatch(read(name), /[À-ỹ]/, name);
 });
 
+// Bluefy can keep an old file for hours. A new address for each version stops it from mixing old and new files.
+test('asks for every file by the current version', () => {
+  const [, version] = read('app.js').match(/const VERSION = (\d+);/);
+  const files = [
+    ...[...read('index.html').matchAll(/(?:src|href)="([\w.]+\.(?:js|css|svg)[^"]*)"/g)].map((m) => m[1]),
+    ...['app.js', 'session.js', 'protocol.js', 'i18n.js'].flatMap((name) => [...read(name).matchAll(/from '\.\/([^']+)'/g)].map((m) => m[1])),
+  ];
+  assert.ok(files.length >= 7);
+  for (const file of files) assert.ok(file.endsWith(`?v=${version}`), file);
+});
+
 test('fills in values', () => {
   setLanguage('en');
   assert.equal(t('connected', { name: 'GS $& Links' }), 'Connected to GS $& Links');
