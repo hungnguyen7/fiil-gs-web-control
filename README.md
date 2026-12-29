@@ -1,5 +1,7 @@
 # FIIL GS Web Control
 
+**Tiếng Việt** | [English](README.en.md)
+
 Điều khiển tai nghe **FIIL GS Links** ngay trong trình duyệt, kể cả trên iPhone. Không cần app `fiil+`, không cần tài khoản.
 
 **Mở trang: [fiil.hungnlab.cloud](https://fiil.hungnlab.cloud)**
@@ -8,8 +10,6 @@
 > **Dùng iPhone thì phải tải thêm app [Bluefy](https://apps.apple.com/app/id1492822055)** (miễn phí), rồi mở trang này bên trong Bluefy. Safari và Chrome trên iPhone không cho trang web dùng Bluetooth nên không kết nối được tai nghe.
 
 ![Màn hình kết nối, các kiểu EQ của FIIL và phần tự chỉnh EQ](docs/screenshot.png)
-
-*In English: an unofficial web app to control FIIL GS Links earbuds from the browser (battery, EQ, touch controls, low latency). On iPhone you must install the [Bluefy](https://apps.apple.com/app/id1492822055) browser and open the page in it. The interface is available in English and Vietnamese.*
 
 > [!NOTE]
 > Dự án cá nhân, không do FIIL làm, duyệt hay hỗ trợ. Bạn tự chịu trách nhiệm khi dùng.
