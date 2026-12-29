@@ -1,7 +1,7 @@
 import {
   ACTIONS, EQ_CUSTOM, EQ_DEFAULT, EQ_MAX, EQ_MIN, KEYS, MATE_READS, PRODUCT_ID, Parser, READS, decode, fullUuid, hex, readRequest, sameEq,
-} from './protocol.js?v=11';
-import { MateSession } from './session.js?v=11';
+} from './protocol.js';
+import { MateSession } from './session.js';
 
 const SPP_COMMANDS = 'd52b47bc-2dea-42c4-b26d-20252fceeeb3';
 const MATE = { service: fullUuid('fdb3'), tx: fullUuid('ff17'), rx: fullUuid('ff18') };
@@ -515,7 +515,7 @@ const hasSerial = 'serial' in navigator;
 connectButton('ble', hasBle, openBle);
 connectButton('serial', hasSerial, openSerial);
 $('unsupported').hidden = hasBle || hasSerial;
-log('Bản trang: 11');
+log('Bản trang: 12');
 log(navigator.userAgent);
 render();
 
