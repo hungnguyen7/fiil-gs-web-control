@@ -48,14 +48,20 @@ test('decodes Mate replies', () => {
   assert.deepEqual(mate(MATE_NAME), { name: 'product', value: 'FIIL Key Max' });
   assert.deepEqual(mate(MATE_BATTERY).value, { left: null, right: 80, box: null });
   assert.equal(mate(bytes('01 27 02 00 06 02 04 03 00 01 01')).value, '3.0.1.1');
-  assert.equal(mate(bytes('07 27 02 00 0E 04 0C 0A 0E 08 06 04 02 00 01 FA FC FE 02')).value, 14);
+  assert.deepEqual(mate(bytes('07 27 02 00 0E 04 0C 0A 0E 08 06 04 02 00 01 FA FC FE 02')).value, {
+    mode: 14,
+    gains: [8, 6, 4, 2, 0, 1, -6, -4, -2, 2],
+  });
 });
 
-test('reassembles Mate frames and skips the ones without a command', () => {
+test('reassembles Mate frames, with and without a command', () => {
   const all = [0x13, 0xff, ...bytes('08 27 02 00 00'), ...bytes('02 2C 02 00 01 00'), ...MATE_NAME, ...MATE_BATTERY];
   const p = new MateParser();
-  assert.equal(all.flatMap((b) => p.feed([b])).length, 2);
-  assert.equal(new MateParser().feed(all).length, 2);
+  const replies = all.flatMap((b) => p.feed([b]));
+  assert.equal(replies.length, 4);
+  assert.deepEqual(replies[0], { cid: 39, type: 2, cmd: null, data: [] });
+  assert.deepEqual(replies[1], { cid: 44, type: 2, cmd: null, data: [0] });
+  assert.equal(new MateParser().feed(all).length, 4);
 });
 
 // Recorded from a real FIIL GS Links. It sends the voice assistant frame (55 AA ... A5 5A) by itself after unlock.
@@ -75,7 +81,7 @@ test('reads a FIIL GS Links session, skipping voice assistant frames', () => {
     { name: 'product', value: 'FIIL GS Links' },
     { name: 'firmware', value: '0.4.3.1' },
     { name: 'battery', value: { left: 100, right: 100, box: 10 } },
-    { name: 'eq', value: 0 },
+    { name: 'eq', value: { mode: 0, gains: [0, 0, 0, 0, 0] } },
   ];
   const p = new MateParser();
   assert.deepEqual(all.flatMap((b) => p.feed([b])).map(decodeMate), expected);

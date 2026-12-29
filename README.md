@@ -6,13 +6,20 @@ Web app điều khiển tai nghe **FIIL GS / GS Links** (bản nội địa Trun
 
 ## Trạng thái
 
-Mới là **trang dò thử, chỉ đọc**: tìm kênh Bluetooth LE và thử đọc pin, mẫu tai, firmware, EQ đang dùng. Trang không gửi lệnh thay đổi cài đặt.
+Điều khiển **FIIL GS Links** qua kênh BLE `FDB3` (ghi `FF17`, nhận `FF18`):
 
-Đã quét được **FIIL GS Links** bằng nRF Connect: tai có kênh BLE `FDB3` (ghi `FF17`, nhận `FF18`). Trang đã đọc được tên, firmware, pin và EQ từ GS Links thật trên iPhone (Bluefy 3.9.3). Nút Bluetooth thường (Web Serial) chưa thử với tai thật; script trên máy tính thì đã đọc được qua đường này.
+- Xem pin, firmware
+- Đổi độ trễ thấp, EQ 5 dải, phím chạm
+
+Đã thử với tai thật trên iPhone (Bluefy 3.9.3).
+
+Mỗi lần đổi, trang đọc giá trị cũ, ghi, đọc lại, và trả về giá trị cũ nếu kết quả không đúng. Trang chỉ gửi được ba loại lệnh ghi này. Cài đặt lúc kết nối lần đầu được lưu trong trình duyệt để trả lại khi cần.
+
+Các mẫu dùng dạng gói tin cũ như FIIL GS mới chỉ xem được thông tin qua Bluetooth thường, chưa thử với tai thật.
 
 | Thiết bị | Trình duyệt | Đường kết nối |
 |---|---|---|
-| iPhone | Bluefy (Safari không hỗ trợ) | Bluetooth LE (GS Links; chưa rõ FIIL GS có nhận lệnh không) |
+| iPhone | Bluefy (Safari không hỗ trợ) | Bluetooth LE (chỉ GS Links) |
 | Máy tính | Chrome / Edge 117+ | Bluetooth thường (Web Serial) |
 | Android | Chrome 138+ | Bluetooth thường (Web Serial) |
 
@@ -29,6 +36,7 @@ Trên điện thoại, trang phải được mở qua HTTPS. Tắt `fiil+` và G
 
 - Giao thức và dữ liệu kiểm thử: [CallmeLonk/fiil-gs-control](https://github.com/CallmeLonk/fiil-gs-control) (MIT)
 - UUID của các kênh BLE, dạng gói tin và dữ liệu kiểm thử của GS Links: [FNKG9527/fiil-headphone-protocol](https://github.com/FNKG9527/fiil-headphone-protocol)
+- Lệnh phím chạm: [FNKG9527/FiilPods](https://github.com/FNKG9527/FiilPods); thứ tự phím và cấu trúc EQ: tài liệu AB Mate trong [starry1N/Controller-based-on-AB_Mate](https://github.com/starry1N/Controller-based-on-AB_Mate)
 
 ## Giấy phép
 

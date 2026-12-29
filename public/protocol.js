@@ -3,7 +3,7 @@
 
 export const PRODUCT_ID = 43;
 
-// Only reads are listed here. This page must never send a command that changes the earbuds.
+// Older format: only reads are known here.
 export const READS = {
   product: [0x0901, 0x83],
   firmware: [0x0901, 0x85],
@@ -77,6 +77,8 @@ export const MATE_READS = {
   firmware: [2],
   battery: [1],
   eq: [4],
+  keys: [5],
+  lowLatency: [8],
 };
 
 export function mateRequest(name, seq = 0) {
@@ -109,11 +111,10 @@ export class MateParser {
         continue;
       }
       if (buf.length - at < 5 + n) break;
-      // Frames with n < 2 carry no command: an unsupported read, or the result of a write.
-      if (n >= 2) {
-        const len = Math.min(buf[at + 6], n - 2);
-        out.push({ cid, type, cmd: buf[at + 5], data: buf.slice(at + 7, at + 7 + len) });
-      }
+      // Frames with n < 2 carry no command: an unsupported read (0), or the result of a write (1).
+      const len = n < 2 ? n : Math.min(buf[at + 6], n - 2);
+      const from = at + (n < 2 ? 5 : 7);
+      out.push({ cid, type, cmd: n < 2 ? null : buf[at + 5], data: buf.slice(from, from + len) });
       at += 5 + n;
     }
     this.#buf = buf.slice(at);
@@ -137,11 +138,58 @@ export function decodeMate({ cid, type, cmd, data }) {
       const [left, right, box = null] = data.map((v) => (v >= 1 && v <= 100 ? v : null));
       return { name, value: { left, right, box } };
     }
-    case 'eq':
-      return data.length < 2 ? null : { name, value: data[1] };
+    case 'eq': {
+      // [number of bands] [mode] [gain of each band, signed dB]
+      const [bands, mode, ...gains] = data;
+      if (!bands || gains.length !== bands) return null;
+      return { name, value: { mode, gains: gains.map((g) => (g > 127 ? g - 256 : g)) } };
+    }
+    case 'keys': {
+      // Groups of [key] [length, always 1] [action]
+      const value = {};
+      for (let i = 0; i + 3 <= data.length; i += 3) if (data[i + 1] === 1) value[data[i]] = data[i + 2];
+      return { name, value };
+    }
+    case 'lowLatency':
+      return { name, value: data[0] === 1 };
     default:
       return null;
   }
+}
+
+// Order from the AB Mate protocol of the chip maker, Bluetrum. Keys 9 and 10 are not documented.
+export const KEYS = { 1: ['left', 1], 2: ['right', 1], 3: ['left', 2], 4: ['right', 2], 5: ['left', 3], 6: ['right', 3], 7: ['left', 0], 8: ['right', 0] };
+export const ACTIONS = [0, 2, 3, 4, 5, 6, 7, 8];
+export const EQ_DEFAULT = 0;
+export const EQ_CUSTOM = 15;
+
+/** Outside the custom mode the earbuds report the stored custom curve, which is not what is heard. */
+export function sameEq(a, b) {
+  return a.mode === b.mode && (a.mode !== EQ_CUSTOM || String(a.gains) === String(b.gains));
+}
+
+export const EQ_LIMIT = 8;
+
+// The only changes this page can send. Never add 0x24 here: it resets the earbuds to factory settings.
+const MATE_WRITES = {
+  lowLatency(on) {
+    if (typeof on !== 'boolean') throw new Error('Invalid low latency value');
+    return [0x25, 1, 0, 1, on ? 1 : 0];
+  },
+  eq({ mode, gains }) {
+    const valid = Number.isInteger(mode) && mode >= 0 && mode <= 255 && [5, 8, 10].includes(gains.length);
+    if (!valid || !gains.every((g) => Number.isInteger(g) && Math.abs(g) <= 12)) throw new Error('Invalid EQ');
+    return [0x20, 1, 0, gains.length + 2, gains.length, mode, ...gains.map((g) => g & 255)];
+  },
+  key({ key, action }) {
+    if (!KEYS[key] || !Number.isInteger(action) || action < 0 || action > 255) throw new Error('Invalid key');
+    return [0x22, 1, 0, 3, key, 1, action];
+  },
+};
+
+export function mateWrite(name, value, seq = 0) {
+  if (!Object.hasOwn(MATE_WRITES, name)) throw new Error(`Unknown write: ${name}`);
+  return Uint8Array.of(seq & 15, ...MATE_WRITES[name](value));
 }
 
 /** Browsers name standard UUIDs differently: Bluefy gives FF18, Chrome gives the full lowercase form. */

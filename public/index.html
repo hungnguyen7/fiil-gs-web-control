@@ -5,41 +5,79 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FIIL GS Web Control</title>
 <style>
-  :root { color-scheme: light dark; --line: light-dark(#d5d8dc, #3a3f45); --accent: light-dark(#0b6b57, #5fd0b5); }
+  :root { color-scheme: light dark; --line: light-dark(#d5d8dc, #3a3f45); --accent: light-dark(#0b6b57, #5fd0b5); --on-accent: light-dark(#fff, #08241d); --error: light-dark(#b3261e, #ff9b92); }
   * { box-sizing: border-box; }
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem; accent-color: var(--accent); }
   h1 { font-size: 1.4rem; margin: 0; }
+  h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+  h3 { font-size: 1rem; margin: 0; }
   p { margin: .5rem 0 1rem; }
   button { font: inherit; padding: .7rem 1rem; border-radius: .5rem; border: 1px solid var(--accent); background: none; color: var(--accent); }
   button:disabled { opacity: .5; }
-  .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-  dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; border-block: 1px solid var(--line); padding: 1rem 0; }
+  button[aria-pressed="true"], button.primary { background: var(--accent); color: var(--on-accent); }
+  select { font: inherit; padding: .5rem; max-width: 60%; }
+  section { border-top: 1px solid var(--line); padding: 1.25rem 0; }
+  .actions, #connect { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .hint { font-size: .85rem; opacity: .75; }
+  dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; border-top: 1px solid var(--line); padding: 1rem 0; margin: 0; }
   dt { font-size: .85rem; opacity: .75; }
   dd { margin: 0; font-size: 1.2rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .row, #bands label, .keys label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3rem; }
+  .row input { width: 1.5rem; height: 1.5rem; }
+  #bands { margin: 1rem 0; }
+  #bands span, #bands output { flex: 0 0 4rem; font-variant-numeric: tabular-nums; }
+  #bands output { text-align: right; }
+  #bands input { flex: 1; min-width: 0; }
+  .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem 2rem; }
   pre { font-size: .75rem; height: 18rem; overflow: auto; border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-  #status { font-weight: 600; }
-  [hidden] { display: none; }
+  #status { font-weight: 600; position: sticky; top: 0; background: Canvas; padding: .5rem 0; margin: .5rem 0; z-index: 1; }
+  #status.error { color: var(--error); }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <h1>FIIL GS Web Control</h1>
-<p>Trang dò thử: chỉ đọc thông tin, không thay đổi cài đặt tai nghe.</p>
 <p id="unsupported" hidden>Trình duyệt này không hỗ trợ Bluetooth. Trên iPhone hãy mở trang bằng Bluefy; trên máy tính dùng Chrome hoặc Edge. Trang phải chạy qua HTTPS hoặc localhost.</p>
-<div class="actions">
-  <button id="ble" hidden>Dò qua Bluetooth LE</button>
-  <button id="serial" hidden>Đọc qua Bluetooth thường</button>
-</div>
 <p id="status" role="status">Chưa kết nối</p>
+<div id="connect">
+  <button id="ble" class="primary" hidden>Kết nối qua Bluetooth LE</button>
+  <button id="serial" hidden>Kết nối qua Bluetooth thường</button>
+</div>
 <dl>
   <div><dt>Tai trái</dt><dd id="left">–</dd></div>
   <div><dt>Tai phải</dt><dd id="right">–</dd></div>
   <div><dt>Hộp sạc</dt><dd id="box">–</dd></div>
   <div><dt>Mẫu tai</dt><dd id="product">–</dd></div>
   <div><dt>Firmware</dt><dd id="firmware">–</dd></div>
-  <div><dt>Mã EQ</dt><dd id="eq">–</dd></div>
 </dl>
-<button id="copy">Chép nhật ký</button>
-<pre id="log"></pre>
-<script type="module" src="app.js?v=3"></script>
+<div id="controls" hidden>
+  <section id="latency-section">
+    <label class="row"><span><strong>Độ trễ thấp</strong><br><span class="hint">Tiếng khớp hình hơn khi chơi game</span></span><input type="checkbox" id="latency"></label>
+  </section>
+  <section id="eq-section">
+    <h2>EQ</h2>
+    <div id="curves" class="actions"></div>
+    <div id="bands"></div>
+    <button id="eq-save" class="primary">Lưu EQ vào tai</button>
+    <p class="hint">Tần số của từng dải lấy theo mẫu GS Lite, có thể hơi khác trên tai của bạn.</p>
+  </section>
+  <section id="keys-section">
+    <h2>Phím chạm</h2>
+    <div class="keys">
+      <div id="keys-left"><h3>Tai trái</h3></div>
+      <div id="keys-right"><h3>Tai phải</h3></div>
+    </div>
+  </section>
+  <section class="actions">
+    <button id="restore">Trả lại cài đặt ban đầu</button>
+    <button id="disconnect">Ngắt kết nối</button>
+  </section>
+</div>
+<details>
+  <summary>Nhật ký kỹ thuật</summary>
+  <pre id="log"></pre>
+</details>
+<p><button id="copy">Chép nhật ký</button></p>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

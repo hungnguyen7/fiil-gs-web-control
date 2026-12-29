@@ -1,152 +1,89 @@
 import {
-  MATE_READS, MateParser, PRODUCT_ID, Parser, READS, decode, decodeMate, fullUuid, hex, mateRequest, readRequest,
-} from './protocol.js?v=3';
+  ACTIONS, EQ_CUSTOM, EQ_DEFAULT, EQ_LIMIT, KEYS, MATE_READS, PRODUCT_ID, Parser, READS, decode, fullUuid, hex, readRequest, sameEq,
+} from './protocol.js?v=5';
+import { MateSession } from './session.js?v=5';
 
 const SPP_COMMANDS = 'd52b47bc-2dea-42c4-b26d-20252fceeeb3';
+const MATE = { service: fullUuid('fdb3'), tx: fullUuid('ff17'), rx: fullUuid('ff18') };
 
-const GAIA = { Parser, decode, names: Object.keys(READS), request: readRequest, required: 'product' };
-const MATE = { Parser: MateParser, decode: decodeMate, names: Object.keys(MATE_READS), request: mateRequest, required: 'unlock' };
+const ACTION_NAMES = {
+  0: 'Không làm gì', 2: 'Trợ lý giọng nói', 3: 'Bài trước', 4: 'Bài tiếp', 5: 'Tăng âm lượng', 6: 'Giảm âm lượng',
+  7: 'Phát / tạm dừng', 8: 'Độ trễ thấp',
+};
+const GESTURES = { 1: 'Chạm 1 lần', 2: 'Chạm 2 lần', 3: 'Chạm 3 lần', 0: 'Chạm giữ' };
 
-// Services where a FIIL command channel may be. Those without a `format` are listed in the log,
-// but nothing is sent to them. `tx` and `rx` are set where the right characteristics are known.
-const SERVICES = [
-  { name: 'FIIL Mate (GS Links)', uuid: fullUuid('fdb3'), format: MATE, tx: fullUuid('ff17'), rx: fullUuid('ff18') },
-  { name: 'FIIL F042 (cùng nhóm chip)', uuid: '13fa60a2-429a-4a90-a3e8-d4c2b9a17655', format: GAIA },
-  { name: 'FIIL GS commands', uuid: SPP_COMMANDS, format: GAIA },
-  { name: 'FIIL GS EQ', uuid: '3e48516c-47c0-4fe5-aa96-e039b51039d9' },
-  { name: 'Airoha RACE', uuid: '5052494d-2dab-0341-6972-6f6861424c45' },
-  { name: 'Transparent UART', uuid: '49535343-fe7d-4ae5-8fa9-9fafd205e455' },
-  { name: 'Battery', uuid: '0000180f-0000-1000-8000-00805f9b34fb' },
-  { name: 'Device information', uuid: '0000180a-0000-1000-8000-00805f9b34fb' },
-];
+// Curves of this page, not the presets of the FIIL app. For the five bands of the GS Links.
+const CURVES = {
+  'Tăng bass': [5, 3, 0, 0, 0],
+  'Giọng nói': [-3, 0, 3, 3, 0],
+  'Tăng treble': [0, 0, 0, 3, 5],
+  'Sôi động': [4, 2, -1, 2, 4],
+};
+// From the FIIL app for the GS Lite, the other model with five bands.
+const FREQUENCIES = { 5: ['63 Hz', '250 Hz', '1 kHz', '4 kHz', '8 kHz'] };
+
+const DEFAULT_NAME = 'Mặc định';
+const presetOf = (name) =>
+  name === DEFAULT_NAME ? { mode: EQ_DEFAULT, gains: [0, 0, 0, 0, 0] } : { mode: EQ_CUSTOM, gains: [...CURVES[name]] };
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Bluefy may throw something other than an Error.
+const describe = (e) => e?.message || e?.name || String(e);
+const percent = (v) => (v == null ? '–' : `${v}%`);
+const signed = (v) => (v > 0 ? `+${v}` : `${v}`);
+
+let session = null;
+let close = null;
+let state = {};
+let busy = false;
 
 function log(line) {
   $('log').textContent += `${new Date().toLocaleTimeString('vi-VN')}  ${line}\n`;
   $('log').scrollTop = $('log').scrollHeight;
 }
 
-function status(text) {
+function status(text, isError = false) {
   $('status').textContent = text;
+  $('status').classList.toggle('error', isError);
   log(`== ${text}`);
 }
 
-// Bluefy may throw something other than an Error.
-const describe = (e) => (e?.name ? `${e.name}: ${e.message}` : String(e?.message ?? e));
+// ---- Transports: each returns { send, close } and gives incoming bytes to onBytes ----
 
-const percent = (v) => (v == null ? '–' : `${v}%`);
-
-function show({ name, value }) {
-  if (name === 'battery') {
-    for (const k of ['left', 'right', 'box']) $(k).textContent = percent(value[k]);
-  } else if (name === 'product') {
-    if (typeof value === 'string') $('product').textContent = value;
-    else $('product').textContent = value === PRODUCT_ID ? 'FIIL GS' : `Khác (mã ${value})`;
-  } else if (name !== 'unlock') {
-    $(name).textContent = value;
-  }
-}
-
-function clearValues() {
-  for (const id of ['left', 'right', 'box', 'product', 'firmware', 'eq']) $(id).textContent = '–';
-}
-
-/** Returns a function that takes incoming bytes, and the set of values received so far. */
-function receiver(format) {
-  const parser = new format.Parser();
-  const got = new Set();
-  const onBytes = (bytes) => {
-    log(`<- ${hex(bytes)}`);
-    for (const reply of parser.feed(bytes)) {
-      const known = format.decode(reply);
-      if (!known) continue;
-      got.add(known.name);
-      show(known);
-    }
-  };
-  return { onBytes, got };
-}
-
-async function readAll(format, send, got) {
-  for (const [i, name] of format.names.entries()) {
-    const packet = format.request(name, i);
-    log(`-> ${name}: ${hex(packet)}`);
-    await send(packet);
-    for (let t = 0; t < 20 && !got.has(name); t++) await sleep(100);
-    if (!got.has(name)) log(`   ${name}: không có trả lời hợp lệ`);
-    if (name === format.required && !got.has(name)) return;
-  }
-}
-
-async function probeBle() {
-  const device = await navigator.bluetooth.requestDevice({
-    acceptAllDevices: true,
-    optionalServices: SERVICES.map((s) => s.uuid),
-  });
+async function openBle(onBytes, onClosed) {
+  const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [MATE.service] });
   status(`Đang kết nối ${device.name ?? 'thiết bị không tên'}…`);
+  const server = await device.gatt.connect();
   try {
-    const server = await device.gatt.connect();
-    let found = 0;
-    let answered = false;
-    for (const known of SERVICES) {
-      let chars;
-      try {
-        chars = await (await server.getPrimaryService(known.uuid)).getCharacteristics();
-      } catch (e) {
-        log(`Không có: ${known.name} (${e?.name ?? describe(e)})`);
-        continue;
-      }
-      found++;
-      log(`CÓ: ${known.name} ${known.uuid}`);
-      for (const c of chars) {
-        const p = c.properties;
-        const flags = ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter((k) => p[k]);
-        log(`   ${c.uuid} [${flags.join(', ')}]`);
-      }
-      if (known.format && !answered) answered = await queryBle(known, chars);
+    let chars;
+    try {
+      chars = await (await server.getPrimaryService(MATE.service)).getCharacteristics();
+    } catch (e) {
+      log(`FDB3: ${describe(e)}`);
+      throw new Error('Thiết bị này không có kênh điều khiển FIIL.');
     }
-    if (answered) status('Thành công: tai nghe trả lời lệnh qua Bluetooth LE.');
-    else if (found) status('Có kênh BLE nhưng chưa đọc được dữ liệu. Hãy gửi nhật ký.');
-    else status('Không thấy kênh BLE nào đã biết. Hãy gửi nhật ký.');
-  } finally {
-    device.gatt.disconnect();
-  }
-}
-
-async function queryBle({ format, tx: txId, rx: rxId }, chars) {
-  const tx = chars.find((c) => (txId ? fullUuid(c.uuid) === txId : c.properties.write || c.properties.writeWithoutResponse));
-  const rx = chars.find((c) => (rxId ? fullUuid(c.uuid) === rxId : c.properties.notify || c.properties.indicate));
-  if (!tx || !rx) {
-    log('   Không thấy đủ characteristic ghi và nhận.');
-    return false;
-  }
-  const { onBytes, got } = receiver(format);
-  const listener = (e) => {
-    const v = e.target.value;
-    onBytes(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
-  };
-  rx.addEventListener('characteristicvaluechanged', listener);
-  try {
+    const tx = chars.find((c) => fullUuid(c.uuid) === MATE.tx);
+    const rx = chars.find((c) => fullUuid(c.uuid) === MATE.rx);
+    if (!tx || !rx) throw new Error('Thiết bị này không có kênh điều khiển FIIL.');
+    rx.addEventListener('characteristicvaluechanged', (e) => {
+      const v = e.target.value;
+      onBytes(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    });
     await rx.startNotifications();
-    await readAll(
-      format,
-      (packet) => {
-        const method = tx.properties.writeWithoutResponse ? 'writeValueWithoutResponse' : 'writeValueWithResponse';
-        return tx[method] ? tx[method](packet) : tx.writeValue(packet);
-      },
-      got,
-    );
+    device.addEventListener?.('gattserverdisconnected', onClosed);
+    const method = tx.properties.writeWithoutResponse ? 'writeValueWithoutResponse' : 'writeValueWithResponse';
+    return {
+      send: (packet) => (tx[method] ? tx[method](packet) : tx.writeValue(packet)),
+      close: async () => device.gatt.disconnect(),
+    };
   } catch (e) {
-    log(`   Lỗi: ${describe(e)}`);
-  } finally {
-    rx.removeEventListener('characteristicvaluechanged', listener);
+    device.gatt.disconnect();
+    throw e;
   }
-  return [...got].some((name) => name !== 'unlock');
 }
 
-async function probeSerial() {
+async function openSerial(onBytes, onClosed) {
   const port = await navigator.serial.requestPort({
     allowedBluetoothServiceClassIds: [SPP_COMMANDS],
     filters: [{ bluetoothServiceClassId: SPP_COMMANDS }],
@@ -155,42 +92,288 @@ async function probeSerial() {
   await port.open({ baudRate: 115200 });
   const reader = port.readable.getReader();
   const writer = port.writable.getWriter();
-  // Mate first: the FIIL GS Links drops the connection when it gets a frame of the older format.
-  let current = receiver(MATE);
   const reading = (async () => {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) return;
-      current.onBytes(value);
+      onBytes(value);
     }
-  })().catch((e) => log(`Kênh đọc dừng: ${e.message}`));
+  })().catch((e) => log(`Kênh đọc dừng: ${describe(e)}`)).finally(() => onClosed());
+  return {
+    send: (packet) => writer.write(packet),
+    close: async () => {
+      await reader.cancel().catch(() => {});
+      await reading;
+      reader.releaseLock();
+      writer.releaseLock();
+      await port.close();
+    },
+  };
+}
+
+// ---- Session ----
+
+async function connect(open) {
+  state = {};
+  render();
+  let receive = () => {};
+  let ended = false;
+  const link = await open(
+    (bytes) => {
+      log(`<- ${hex(bytes)}`);
+      receive(bytes);
+    },
+    () => {
+      ended = true;
+      if (close !== shut) return;
+      session = close = null;
+      status('Đã ngắt kết nối.');
+      render();
+    },
+  );
+  const send = (packet) => {
+    log(`-> ${hex(packet)}`);
+    return link.send(packet);
+  };
+  async function shut() {
+    session = close = null;
+    await link.close();
+  }
+  close = shut;
+
   try {
-    const send = (packet) => writer.write(packet);
-    await readAll(MATE, send, current.got);
-    if (!current.got.size) {
-      current = receiver(GAIA);
-      await readAll(GAIA, send, current.got);
+    const mate = new MateSession(send, { onValue: ({ name, value }) => { state[name] = value; render(); } });
+    receive = (bytes) => mate.receive(bytes);
+    try {
+      await mate.open();
+    } catch (e) {
+      // Only over classic Bluetooth: the GS Links drops the connection when it gets a frame of the older format.
+      if (open === openSerial && !ended) return await readOlderModel(send, (f) => { receive = f; });
+      throw e;
     }
-    status(current.got.size ? 'Thành công: tai nghe trả lời qua Bluetooth thường.' : 'Đã kết nối nhưng tai nghe không trả lời.');
+    for (const name of Object.keys(MATE_READS).filter((n) => n !== 'unlock')) {
+      try {
+        await mate.read(name);
+      } catch (e) {
+        log(`${name}: ${describe(e)}`);
+      }
+    }
+    if (ended) throw new Error('Tai nghe đã ngắt kết nối.');
+    session = mate;
+    keepOriginal();
+    status(`Đã kết nối ${state.product ?? 'tai nghe'}.`);
+  } catch (e) {
+    await shut().catch(() => {});
+    throw e;
+  }
+  render();
+}
+
+/** FIIL GS and other models with the older format: read only, then disconnect. */
+async function readOlderModel(send, onReceive) {
+  const parser = new Parser();
+  const got = new Set();
+  onReceive((bytes) => {
+    for (const reply of parser.feed(bytes)) {
+      const known = decode(reply);
+      if (!known) continue;
+      got.add(known.name);
+      state[known.name] = known.value;
+    }
+  });
+  for (const name of Object.keys(READS)) {
+    await send(readRequest(name));
+    for (let i = 0; i < 20 && !got.has(name); i++) await sleep(100);
+    if (name === 'product' && !got.has(name)) break;
+  }
+  if (!got.size) throw new Error('Tai nghe không trả lời.');
+  await close();
+  render();
+  status('Mẫu tai này mới chỉ xem được thông tin, chưa điều khiển được.');
+}
+
+async function change(name, value, text) {
+  if (!session || busy) return;
+  busy = true;
+  render();
+  status(`${text}: đang ghi…`);
+  try {
+    await session.change(name, value);
+    status(`${text}: đã lưu và kiểm tra lại.`);
+  } catch (e) {
+    status(`${text}: ${describe(e)}`, true);
   } finally {
-    await reader.cancel().catch(() => {});
-    await reading;
-    reader.releaseLock();
-    writer.releaseLock();
-    await port.close();
+    busy = false;
+    render();
   }
 }
 
-function button(id, supported, probe) {
+// ---- Settings as they were before this page first changed anything ----
+
+const originalKey = () => `original:${state.product}`;
+
+function keepOriginal() {
+  const { eq, keys, lowLatency } = state;
+  try {
+    if (!eq || !keys || lowLatency === undefined || localStorage.getItem(originalKey())) return;
+    localStorage.setItem(originalKey(), JSON.stringify({ eq, keys, lowLatency }));
+  } catch (e) {
+    log(`Không lưu được cài đặt ban đầu: ${describe(e)}`);
+  }
+}
+
+function original() {
+  try {
+    return JSON.parse(localStorage.getItem(originalKey()));
+  } catch {
+    return null;
+  }
+}
+
+/** The changes that lead back to the original settings. */
+function toOriginal() {
+  const then = original();
+  if (!then || !state.eq || !state.keys) return [];
+  const changes = [];
+  if (then.lowLatency !== state.lowLatency) changes.push(['lowLatency', then.lowLatency]);
+  if (!sameEq(then.eq, state.eq)) changes.push(['eq', then.eq]);
+  for (const key of Object.keys(KEYS).map(Number)) {
+    if (then.keys[key] !== undefined && then.keys[key] !== state.keys[key]) changes.push(['key', { key, action: then.keys[key] }]);
+  }
+  return changes;
+}
+
+async function restore() {
+  if (!session || busy) return;
+  busy = true;
+  render();
+  status('Đang trả lại cài đặt ban đầu…');
+  let failed = 0;
+  for (const [name, value] of toOriginal()) {
+    try {
+      await session.change(name, value);
+    } catch (e) {
+      failed++;
+      log(`${name}: ${describe(e)}`);
+    }
+  }
+  busy = false;
+  render();
+  status(failed ? `Còn ${failed} cài đặt chưa trả lại được.` : 'Đã trả lại cài đặt ban đầu.', failed > 0);
+}
+
+// ---- Page ----
+
+let draft = null; // EQ being edited: { mode, gains }
+let shownEq = '';
+
+function productName() {
+  if (typeof state.product === 'number') return state.product === PRODUCT_ID ? 'FIIL GS' : `Khác (mã ${state.product})`;
+  return state.product ?? '–';
+}
+
+function render() {
+  for (const k of ['left', 'right', 'box']) $(k).textContent = percent(state.battery?.[k]);
+  $('product').textContent = productName();
+  $('firmware').textContent = state.firmware ?? '–';
+
+  $('connect').hidden = !!close;
+  $('disconnect').hidden = !session;
+  $('controls').hidden = !session;
+  if (!session) return;
+  for (const el of $('controls').querySelectorAll('button, input, select')) el.disabled = busy;
+
+  $('latency-section').hidden = state.lowLatency === undefined;
+  $('latency').checked = !!state.lowLatency;
+  renderEq();
+  renderKeys();
+  $('restore').hidden = !toOriginal().length;
+}
+
+function renderEq() {
+  const eq = state.eq;
+  // Bands and curves of other sizes are not known, so they are not offered.
+  $('eq-section').hidden = eq?.gains.length !== 5;
+  if (eq?.gains.length !== 5) return;
+  if (shownEq !== JSON.stringify(eq)) {
+    shownEq = JSON.stringify(eq);
+    draft = { mode: eq.mode, gains: eq.mode === EQ_CUSTOM ? [...eq.gains] : [0, 0, 0, 0, 0] };
+  }
+  if (!$('bands').children.length) {
+    FREQUENCIES[5].forEach((label, i) => {
+      const row = document.createElement('label');
+      const input = Object.assign(document.createElement('input'), { type: 'range', min: -EQ_LIMIT, max: EQ_LIMIT, step: 1 });
+      input.addEventListener('input', () => {
+        draft.mode = EQ_CUSTOM;
+        draft.gains[i] = Number(input.value);
+        renderEq();
+      });
+      row.append(Object.assign(document.createElement('span'), { textContent: label }), input, document.createElement('output'));
+      $('bands').append(row);
+    });
+  }
+  [...$('bands').children].forEach((row, i) => {
+    row.querySelector('input').value = draft.gains[i];
+    row.querySelector('output').textContent = `${signed(draft.gains[i])} dB`;
+  });
+  for (const b of $('curves').children) b.setAttribute('aria-pressed', sameEq(presetOf(b.textContent), draft));
+  $('eq-save').disabled = busy || sameEq(draft, eq);
+}
+
+function renderKeys() {
+  const known = Object.keys(KEYS).filter((k) => state.keys?.[k] !== undefined);
+  $('keys-section').hidden = !known.length;
+  for (const side of ['left', 'right']) {
+    const box = $(`keys-${side}`);
+    for (const key of known.filter((k) => KEYS[k][0] === side)) {
+      let select = box.querySelector(`[data-key="${key}"]`);
+      if (!select) {
+        const row = document.createElement('label');
+        select = document.createElement('select');
+        select.dataset.key = key;
+        for (const a of ACTIONS) select.add(new Option(ACTION_NAMES[a], a));
+        const text = `${side === 'left' ? 'Tai trái' : 'Tai phải'}, ${GESTURES[KEYS[key][1]].toLowerCase()}`;
+        select.addEventListener('change', (e) => change('key', { key: Number(key), action: Number(e.target.value) }, text));
+        row.append(Object.assign(document.createElement('span'), { textContent: GESTURES[KEYS[key][1]] }), select);
+        box.append(row);
+      }
+      const action = state.keys[key];
+      if (![...select.options].some((o) => Number(o.value) === action)) select.add(new Option(`Khác (mã ${action})`, action));
+      select.value = action;
+      select.disabled = busy;
+    }
+  }
+}
+
+for (const name of [DEFAULT_NAME, ...Object.keys(CURVES)]) {
+  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
+  button.addEventListener('click', () => {
+    draft = presetOf(name);
+    renderEq();
+  });
+  $('curves').append(button);
+}
+
+$('latency').addEventListener('change', (e) => change('lowLatency', e.target.checked, 'Độ trễ thấp'));
+$('eq-save').addEventListener('click', () => change('eq', draft, 'EQ'));
+$('restore').addEventListener('click', restore);
+$('disconnect').addEventListener('click', async () => {
+  await close?.().catch((e) => log(describe(e)));
+  status('Đã ngắt kết nối.');
+  render();
+});
+
+function connectButton(id, supported, open) {
   $(id).hidden = !supported;
   $(id).addEventListener('click', async () => {
     const buttons = [$('ble'), $('serial')];
     buttons.forEach((b) => (b.disabled = true));
-    clearValues();
     try {
-      await probe();
+      await connect(open);
     } catch (e) {
-      status(e?.name === 'NotFoundError' ? 'Chưa chọn thiết bị.' : `Lỗi: ${describe(e)}`);
+      if (e?.name === 'NotFoundError') status('Chưa chọn thiết bị.');
+      else status(`Chưa kết nối được: ${describe(e)}`, true);
+      render();
     } finally {
       buttons.forEach((b) => (b.disabled = false));
     }
@@ -199,11 +382,12 @@ function button(id, supported, probe) {
 
 const hasBle = 'bluetooth' in navigator;
 const hasSerial = 'serial' in navigator;
-button('ble', hasBle, probeBle);
-button('serial', hasSerial, probeSerial);
+connectButton('ble', hasBle, openBle);
+connectButton('serial', hasSerial, openSerial);
 $('unsupported').hidden = hasBle || hasSerial;
-log('Bản trang: 3');
+log('Bản trang: 5');
 log(navigator.userAgent);
+render();
 
 $('copy').addEventListener('click', async () => {
   try {
